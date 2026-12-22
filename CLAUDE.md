@@ -16,7 +16,7 @@ Bu dosya yeni Claude sohbetlerinde otomatik okunur. Her sürümden sonra güncel
 - Kişisel fon portföyü takip uygulaması. İlk sürüm Gemini Canvas'ta yapıldı, Claude ile geliştirildi.
 - iPhone 16 Pro (iOS 27) ana ekranına Safari'den "Ana Ekrana Ekle" ile kurulan **PWA**.
 - Yerel Swift değil, çünkü Mac yok ve ücretsiz Apple hesabıyla yüklenen uygulama 7 günde siliniyor.
-- Barındırma: **GitHub Pages**, `Sametcan00/fon-portfoyu`, `main` dalından yayınlanır.
+- Barındırma: **GitHub Pages**, `Sametcan00/Fon-portfoyu`, `main` dalından yayınlanır. Canlı adres büyük F ile: `https://sametcan00.github.io/Fon-portfoyu/` (küçük harfli adres 404 verir, site kapalı sanılmasın).
 - Kullanıcı, güncellemeleri doğrudan `main` dalına yüklememi onayladı. Pages kurulumu `main`'e her gönderimde otomatik çalışır.
 
 ## Dosyalar
@@ -31,13 +31,14 @@ Bu dosya yeni Claude sohbetlerinde otomatik okunur. Her sürümden sonra güncel
 
 ## Sürüm kuralı
 
-- Güncel sürüm: **1.9.22**
+- Güncel sürüm: **1.9.23**
 - Her güncellemede **iki yerde** sürüm artırılır: `sw.js` içinde `VERSION`, `index.html` içinde `APPV`.
 - Ayarlar sayfasının altında "sürüm X.Y.Z" yazar; kullanıcı bununla kontrol eder.
 
 ## Veri
 
-- `localStorage` anahtarları: `fon-portfoyum-v2` (veriler), `fon-tema` (tema), `fon-son-yedek` (son yedek tarihi), `fon-gizli` (gizlilik modu), `fon-tufe` (TÜFE verisinin cihazdaki kopyası), `fon-silinenler` (1.9.19, Son silinenler: silinen fon / fiyat kaydı / yedekten önceki portföy; 30 gün, en çok 40 öğe ve 3 portföy; yedek dosyasına girmez).
+- 1.9.23: depoya, yedeğe ve Son silinenler'e yazarken `ser()`/`packF` kullanılır (`JSON.stringify(S)` değil): `h.prev` kopyaları `h.pd` farkına çevrilir; `norm()` → `unpack` geri açar. Bellekte `prev` her zaman tamdır. Eski (tam) biçim de okunur.
+- `localStorage` anahtarları: `fon-sira` (1.9.23, Portföy listesinin sırası), `fon-portfoyum-v2` (veriler), `fon-tema` (tema), `fon-son-yedek` (son yedek tarihi), `fon-gizli` (gizlilik modu), `fon-tufe` (TÜFE verisinin cihazdaki kopyası), `fon-silinenler` (1.9.19, Son silinenler: silinen fon / fiyat kaydı / yedekten önceki portföy; 30 gün, en çok 40 öğe ve 3 portföy; yedek dosyasına girmez).
 - 1.9 veri alanları (norm() korur): fonda `chk` (fiyatın son kontrol tarihi). İşlem kayıtlarında `q` (adet), `p` (fiyat), `lot` (alımın sepet kimliği), `used` (satışta kullanılan sepet parçaları), `tax`, `rev`. Geçmişten düzenleme/silme kayıtlarında `ref` + `old` (geri almak için). Eski kayıtlarda bu alanlar yoktur; `buyInfo`/`sellInfo` metinden, `usedOf` satış öncesi/sonrası sepet farkından bulur.
 - Fiyat geçmişi fon başına en çok 4000 kayıt (1.8.1'e kadar 400'dü).
 - `navigator.storage.persist()` ile kalıcı depolama istenir.
@@ -52,6 +53,9 @@ Bu dosya yeni Claude sohbetlerinde otomatik okunur. Her sürümden sonra güncel
 
 - **Stopaj:** her fon için varsayılan %17,5, fon bazında değiştirilebilir. Hisse fonlarına %0 uygulamak yanlıştı ve geri alındı. Elle değiştirilen oran `taxSet` bayrağıyla korunur.
 - **Satış:** FIFO lot mantığıyla hesaplanır. Gerçekleşen kâr/zarar ayrıca tutulur.
+  - 1.9.23 **Tarihli stopaj:** oran payın alındığı tarihe bağlıdır. `f.tax` ilk oran, `f.rates=[{d,r}]` o tarihten itibaren alınan paylar için yeni oran, `S.rates` genel oranın değişiklikleri (yeni fonlar alır). Alanlar değişiklik yoksa yazılmaz. `fifo`/`sellRun` artık sayı değil `rt={b,s}` alır (`rtOf(f)`); tek oranda sonuç eskisiyle birebir aynıdır (test edildi). Farklı oranlı sepetlerde kâr orana göre ayrı toplanır, bir orandaki zarar diğerinden düşülmez (temkinli tahmin). Birden çok oranı olan fonun satışında oranlar kayıtta `h.rs` ile saklanır.
+    - Giriş: Ayarlar › Stopaj oranı (birden çok fona) ya da fonu düzenle (“Yeni alımlar” / “Tüm paylar”). Geçmiş satışlar değişmez.
+    - Kullanıcı kararı: geçmiş dönem oranları (%7,5/%10/%15) eklenmedi, çünkü o tarihlerde alımı yok. Dolar bazında getiri de istenmedi.
   - 1.9.1: satış yalnızca **satış tarihinde portföyde olan** sepetlerden yapılır (`byDate`); sonradan alınan sepet geçmiş tarihli satışta kullanılamaz.
   - Aynı fonda kendisinden sonra satış olan eski bir satış düzenlenemez/silinemez (`laterSell`): FIFO sırası bozulmasın diye önce sonrakiler silinir. Sonraki satışları yeniden hesaplayan bir "tekrar oynatma" bilerek yapılmadı.
   - Satış düzenlenirken satışın kendi stopaj oranı korunur (`rateOf`), fonun güncel oranı değil.
@@ -99,7 +103,7 @@ Bu dosya yeni Claude sohbetlerinde otomatik okunur. Her sürümden sonra güncel
   - Fon detayı: birim fiyat grafiği, alım günü işaretleri, reel getiri satırı.
   - Özet: İşlem geçmişi ve Yıllık özet bağlantıları, enflasyon kartı, ısı haritası.
     - 1.9.20: ısı haritasında çok küçük kutuda (`xs`: 40×28 birimden küçük) yazı yok (önceden yarısı kesik görünüyordu); her kutuda `aria-label` (kod + getiri).
-  - Alt sayfalar `PARENT` ile tanımlı (`tx` ve `year` → Özet, `detail` → Portföy); soldan kaydırınca üst sayfaya dönülür.
+  - Alt sayfalar `PARENT` ile tanımlı (`tx` ve `year` → Özet, `detail` → Portföy; 1.9.23'ten beri yalnız varsayılan, açıldığı sayfaya dönülür); soldan kaydırınca üst sayfaya dönülür.
   - İşlem geçmişi: alım/satış düzenleme ve silme. Kısmen satılmış alım ya da sepet bilgisi bulunamayan eski satış kilitlidir, nedeni yazılır. Her değişiklik fonun Geçmiş sekmesine düşer ve "Geri al" ile geri alınır.
   - Gizlilik modu (göz düğmesi): tutarlar `••••`. Kayda yazılan metinler her zaman `moneyR`/`sgnR` ile gerçek tutarla yazılır.
     - 1.9.21 (kullanıcı isteği): adetler de gizlenir (`qn`: ekrandaki adet; `dtl` kayıt metnindeki "N adet/adetlik"). Kayda yazılan metinler `num` ile gerçek adetle kalır (buyTxt, sellTxt, commit açıklamaları — bunlarda `qn` kullanılmamalı). Satış panelinde "Tümü" adetsiz yazılır ama gerçek adeti doldurur. Giriş kutularındaki değerler (düzenleme formu) gerçek kalır. Birim fiyatlar (piyasa verisi) görünür.
@@ -206,7 +210,21 @@ Kullanıcı isterse dosyaları elle de yükleyebilir: GitHub → Add file → Up
 - **Yıllık özet → Fon performansı:** Satırlar artık tıklanabilir (`<button class="row" data-act="open">`), FLIP sıralama korunur.
 - **Sağlamlık & arayüz:** `pn` boşluklu binlik (`10 000`) okur ve `100abc`/`10,50,25` reddeder; `norm` ileri tarihleri reddeder; alt panel sürüklemede `touchcancel` ve `dpClose()`; `#app.leaving` `pointer-events:none` + `cur()` boş korumaları; ekran boyutu/dönüşünde `syncThumbs()`; `tEl(e)` ile güvenli `closest`; `bcopy` yedek yolunda `execCommand` dönüş denetimi + `markBackup()`; `sw.js` `cache.put` beklemesi; `manifest.webmanifest` `#f2f2f7`; `inflH` Türkçe ek düzeltmesi; `tufe.py` ay `01–12` doğrulaması.
 
+## 1.9.23 düzeltmeleri ve geliştirmeleri
+
+- **Depolama:** tek fonda ~380 alımda depo doluyordu; artık 2.500 alım ~0,8 MB. Kayıt yapılamazsa başarı bildirimi çıkmaz (`okToast`, `save()` sonrası her başarı bildirimi bununla) ve her sayfada `saveWarn()` uyarısı durur.
+- **Virgül unutma uyarısı (`oddStop`, `oddRef`):** fiyat, toplu fiyat, alım, satış ve düzenlemede yazılan fiyat en yakın tarihli fiyattan çok farklıysa (%25 + gün başına %0,3) ilk dokunuşta uyarır, aynı değerle ikinci dokunuşta kaydeder. `modal()` onayı sıfırlar.
+- **Gezinme:** alt sayfa açıldığı sayfaya döner (`view.src`, `parentOf`, `rootOf`, `backLbl`); `PARENT` yalnız varsayılan. Geri için `go(sayfa,{},true)`.
+- **Yeniden çizim (`render`)** aynı sayfada nakit hesabı tutarını/sonucunu, yapıştırılan yedek kodunu ve fon seçicinin yatay kaydırmasını korur.
+- **Fiyat geçmişi:** ilk 10 kayıt, “Daha eski kayıtlar” ile 50'şer (`logN`, `logRows`).
+- **TÜFE** uygulamaya dönünce de aranır (3 saatte bir, `tufeAt`). **Bildirim** süresi metin uzunluğuna göre (en çok 9 sn), uzun bildirim dokununca kapanır.
+- **Renk:** 12 hazır renk, sonrası üretilir. İşlem ve sepet satırlarında fiyat ayrı satırda (kesilmiyor).
+- **Fon sıralama (Portföy):** tek dokunuşla Eklenme → Değer → Getiri (`fsort`, `fundsSorted`); yalnız görünüm, `S.funds` sırası ve renkler değişmez.
+- **Nakit planı (Özet, `planCalc`, `planModal`):** istenen net tutar için en az stopajlı satış dağılımı. 120 rastgele örnekte kaba kuvvetle karşılaştırıldı, en çok 1,45 ₺ fark. “Sat” satış ekranını doldurur, satıştan sonra plana dönülür.
+
 ## Açık konular
+
+- 1.9.23'ün gerçek iPhone'da doğrulanması: Nakit planı ve Stopaj oranı pencereleri klavye açıkken, sıralama düğmesi.
 
 - 1.9.20–1.9.21'in gerçek iPhone'da doğrulanması: CSP WebKitGTK 2.52'de hiçbir şeyi engellemedi (mercek, TÜFE, service worker, dışa aktarma); gerçek iOS Safari'de ve ana ekran uygulamasında (paylaşım menüsü, simge) kullanıcı denemeli.
 - Bilinen sınır: `localStorage` kaynağa (origin) bağlıdır; `sametcan00.github.io` altındaki diğer GitHub Pages projeleri aynı kaynağı paylaşır ve bu veriyi okuyabilir. Yalnız kendi depolarınız bu kaynağa sayfa koyabilir; özel alan adı ayrı kaynak sağlar.
@@ -218,5 +236,4 @@ Kullanıcı isterse dosyaları elle de yükleyebilir: GitHub → Add file → Up
 - 1.9.18'in gerçek iPhone'da doğrulanması: takvim açılışı yeterince canlı/hızlı mı, cam bulanıklığıyla akıcı mı.
 - 1.9.17'nin gerçek iPhone'da doğrulanması: alt panel açıkken arka plan kaymıyor mu (klavye açıkken dahil), panel kapanınca konum korunuyor mu.
 - 1.9.0'ın gerçek iPhone'da doğrulanması: grafikte parmakla gezinme, TEFAS'tan kopyalanan gerçek metnin okunması.
-- TÜFE işinin ilk otomatik güncellemesi (3 Aralık 2026, Kasım verisi) Actions sekmesinden kontrol edilmeli.
 - Henüz istenmemiş olası geliştirmeler: hedef dağılım ve dengeleme, düzenli yatırım planı, Mac edinilirse yerel SwiftUI sürümü.

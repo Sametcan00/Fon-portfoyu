@@ -25,7 +25,7 @@
   --glass:rgba(255,255,255,.5);--glass2:rgba(255,255,255,.78);--gbrd:rgba(255,255,255,.72);--ghi:rgba(255,255,255,.95);
   --gsh:0 12px 32px rgba(28,48,92,.10),0 1px 2px rgba(28,48,92,.06);--spec:rgba(255,255,255,.55);
   --b1:#b9d4ff;--b2:#c4f0e4;--b3:#ffe3cc;--scrim:rgba(0,0,0,.3);
-  --f1:#3b82f6;--f2:#10b981;--f3:#f59e0b;--f4:#ec4899;--f5:#8b5cf6;--f6:#06b6d4;
+  --f1:#3b82f6;--f2:#10b981;--f3:#f59e0b;--f4:#ec4899;--f5:#8b5cf6;--f6:#06b6d4;--f7:#92603a;--f8:#65a30d;--f9:#be123c;--f10:#64748b;--f11:#ea580c;--f12:#115e59;
   --font:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',system-ui,'Segoe UI',sans-serif;
   --disp:-apple-system,BlinkMacSystemFont,'SF Pro Display','Inter',system-ui,'Segoe UI',sans-serif;
   color-scheme:light;
@@ -617,6 +617,16 @@ button.tgl:active{transform:none}
   -webkit-backdrop-filter:blur(12px) saturate(180%);backdrop-filter:blur(12px) saturate(180%)}
 /* Segment çubukları: iz hafif gömük cam, seçili kapsül yarı saydam cam (koyu) / parlak beyaz (açık) */
 .seg{box-shadow:var(--seg-rim)}
+.sech.flh{align-items:center;gap:10px}.sech.flh .sortb{margin-right:auto}.sech.flh .sortb .st{min-width:0}
+#t.long{border-radius:24px}#t.long.show{pointer-events:auto}
+.warn .sub.wl{margin-top:2px}
+.stats b.fs1{font-size:13px;line-height:20px}.stats b.fs2{font-size:11.5px;line-height:20px;letter-spacing:-.02em}
+.stl{white-space:nowrap}
+.ico.txt{font:700 17px var(--disp)}
+#m .plist{background:var(--field);margin-top:12px}#m .plist .row.done{opacity:.5}
+.ck{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:52px;position:relative}.ck+.ck{border-top:.5px solid var(--sep)}.ck .l{flex:1;min-width:0}
+.ck input[type=checkbox]{width:22px;height:22px;flex-shrink:0;margin:0;accent-color:var(--ac)}
+.btns.solo{margin-top:10px}
 .dpf{display:flex;justify-content:flex-end;padding:6px 4px 0}.dptd{border:0;border-radius:99px;padding:7px 14px;background:var(--field);color:var(--ac);font:600 14px var(--font)}
 </style>
 </head>
@@ -626,7 +636,7 @@ button.tgl:active{transform:none}
 <nav class="tabbar glass" id="nav" aria-label="Sekmeler"></nav>
 <div id="m"></div><div id="t" class="glass" role="status" aria-live="polite"></div>
 <script>
-const APPV='1.9.22',KEY='fon-portfoyum-v2',TK='fon-tema',$=s=>document.querySelector(s);
+const APPV='1.9.23',KEY='fon-portfoyum-v2',TK='fon-tema',$=s=>document.querySelector(s);
 const tEl=e=>e&&e.target?(e.target.nodeType===1?e.target:e.target.parentElement):null;
 const NF=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
 // Gizlilik modu: ekrandaki tutarlar maskelenir (kayıtlara yazılan metinler her zaman gerçek tutarla: moneyR/sgnR)
@@ -659,6 +669,14 @@ function pn(v){let s=String(v??'').trim();if(!s)return NaN;
   const n=Number(s);return isFinite(n)?n:NaN}
 // Varsayılan stopaj tüm fonlarda %17,5; fon bazında elle değiştirilebilir
 const defTax=()=>.175;
+/* 1.9.23 — Stopaj oranı ileride değişirse: oran payın ALINDIĞI tarihe bağlıdır. f.tax = ilk oran, f.rates = [{d,r}]: d tarihinden
+   itibaren alınan paylara r uygulanır. S.rates = genel oranın değişiklikleri (yeni eklenen fonlar bunu alır). Değişiklik yoksa alan hiç yazılmaz.
+   rt nesnesi: {b: ilk oran, s: değişiklikler} */
+const rtOf=f=>({b:f.tax,s:f.rates||[]}),rateIn=(rt,d)=>{let r=rt.b;for(const x of rt.s)if(x.d<=d)r=x.r;return r};
+const taxNow=f=>rateIn(rtOf(f),today()),genTax=()=>rateIn({b:defTax(),s:S.rates||[]},today());
+const addRate=(a,d,r)=>[...(a||[]).filter(x=>x.d!==d),{d,r}].sort((x,y)=>x.d<y.d?-1:1);
+const ratesTxt=a=>a.map(rateTxt).join(' ve ');
+const lotRates=f=>{const a=[...new Set(f.lots.map(l=>rateIn(rtOf(f),l.date)))].sort((x,y)=>x-y);return a.length?a:[taxNow(f)]};
 const mk=(code,name,type,price,tax)=>({code,name,type,price,tax:tax??defTax(type),lots:[],hist:[],log:[{d:today(),p:price}],chk:today()});
 const dec=v=>String(+v).replace('.',',');
 const isDate=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const t=Date.parse(s+'T00:00:00Z');return !isNaN(t)&&new Date(t).toISOString().slice(0,10)===s};
@@ -667,8 +685,23 @@ const isDate=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const t=Date.par
    veride ileri tarihli kimlik varsa yeni kayıtların kimliği onlardan büyük olur (çakışma olmasın). 1.9.22: bugünden ileri tarihler reddedilir */
 const fin=v=>{v=+v;return isFinite(v)?v:0},pos=v=>{v=+v;return isFinite(v)&&v>0?v:0};
 const okId=v=>typeof v==='number'&&isFinite(v)||typeof v==='string'&&v!=='';
+/* 1.9.23 — Geri alma kopyaları (h.prev: işlemden önceki sepetler) depoya ve yedeğe tam değil, bir sonraki duruma göre fark olarak
+   yazılır (h.pd): [başlangıç, adet] = sonraki durumdaki aynı sepetler, nesne = değişmiş sepet. Kayıpsızdır; önceden her işlem tüm sepetlerin
+   kopyasını taşıdığı için tek fonda ~380 alımda depo doluyordu. Bellekte prev hep tamdır, hesap kodu değişmez. */
+function packF(f){const H=f.hist;return{...f,hist:H.map((h,i)=>{const af=i?H[i-1].prev:f.lots;if(!Array.isArray(h.prev)||!Array.isArray(af))return h;
+  const ix=new Map(af.map((l,j)=>[l.id,j])),pd=[];
+  h.prev.forEach(l=>{const j=ix.get(l.id),a=j!=null?af[j]:null;if(a&&a.date===l.date&&a.qty===l.qty&&a.cost===l.cost){const e=pd[pd.length-1];if(Array.isArray(e)&&e[0]+e[1]===j)e[1]++;else pd.push([j,1])}else pd.push(l)});
+  const{prev,...o}=h;return{...o,pd}})}}
+const pack=o=>({...o,funds:o.funds.map(packF)});
+function unpack(o){return{...o,funds:o.funds.map(f=>{if(!f||typeof f!=='object'||!Array.isArray(f.hist)||!f.hist.some(h=>h&&Array.isArray(h.pd)))return f;
+  let af=Array.isArray(f.lots)?f.lots:null;return{...f,hist:f.hist.map(h=>{if(!h||typeof h!=='object'){af=null;return h}
+    let pv=Array.isArray(h.prev)?h.prev:null;
+    if(!pv&&af&&Array.isArray(h.pd)){pv=[];for(const e of h.pd){if(Array.isArray(e)){const[k,n]=e;if(!(Number.isInteger(k)&&Number.isInteger(n)&&k>=0&&n>0&&k+n<=af.length)){pv=null;break}for(let i=k;i<k+n;i++)pv.push(af[i])}else pv.push(e);
+      if(pv.length>2e4){pv=null;break}}}
+    af=pv;const{pd,...r}=h;return{...r,prev:pv}})}})}}
+const rtsOk=a=>{const m=new Map();(Array.isArray(a)?a:[]).forEach(x=>{if(x&&isDate(x.d)&&typeof x.r==='number'&&x.r>=0&&x.r<1)m.set(x.d,x.r)});return[...m].sort((x,y)=>x[0]<y[0]?-1:1).map(([d,r])=>({d,r}))};
 function norm(o){
-  if(!o||!Array.isArray(o.funds))return null;
+  if(!o||!Array.isArray(o.funds))return null;o=unpack(o);
   const td=today(),okD=s=>isDate(s)&&s<=td;
   const seeId=v=>{const n=+v;if(Number.isSafeInteger(n)&&n>lastUid&&n<1e14)lastUid=n};
   o.funds.forEach(f=>{if(!f||typeof f!=='object')return;(Array.isArray(f.lots)?f.lots:[]).forEach(l=>l&&seeId(l.id));
@@ -678,18 +711,19 @@ function norm(o){
   // Aynı kimlik ikinci kez geçerse yeni kimlik verilir (düzenleme/silme yanlış kaydı bulmasın)
   const uniq=a=>{const s=new Set();a.forEach(x=>{if(s.has(String(x.id)))x.id=nid();s.add(String(x.id))});return a};
   // 1.9: işlem kayıtlarında yapısal alanlar (adet q, fiyat p, sepet lot, satışta kullanılan sepetler used, stopaj tax, brüt rev; düzenleme kaydında ref/old) korunur
-  const opt=(h,o)=>{if(pos(h.q))o.q=+h.q;if(pos(h.p))o.p=+h.p;if(okId(h.lot))o.lot=h.lot;if(Array.isArray(h.used))o.used=lots(h.used);if(h.tax!=null&&isFinite(+h.tax))o.tax=+h.tax;if(h.rev!=null&&isFinite(+h.rev))o.rev=+h.rev;
-    if(okId(h.ref)&&h.old&&typeof h.old==='object'){const x=h.old;o.ref=h.ref;o.old={date:okD(x.date)?x.date:td,detail:String(x.detail||''),amount:fin(x.amount),gain:fin(x.gain),undone:!!x.undone};['q','p','tax','rev'].forEach(k=>{if(x[k]!=null&&isFinite(+x[k]))o.old[k]=+x[k]});if(Array.isArray(x.used))o.old.used=lots(x.used)}return o};
+  const rsOk=x=>{if(!x||typeof x!=='object'||typeof x.b!=='number'||!(x.b>=0&&x.b<1))return null;const s=rtsOk(x.s);return s.length?{b:x.b,s}:null};
+  const opt=(h,o)=>{if(pos(h.q))o.q=+h.q;if(pos(h.p))o.p=+h.p;if(okId(h.lot))o.lot=h.lot;if(Array.isArray(h.used))o.used=lots(h.used);if(h.tax!=null&&isFinite(+h.tax))o.tax=+h.tax;if(h.rev!=null&&isFinite(+h.rev))o.rev=+h.rev;const rs=rsOk(h.rs);if(rs)o.rs=rs;
+    if(okId(h.ref)&&h.old&&typeof h.old==='object'){const x=h.old;o.ref=h.ref;o.old={date:okD(x.date)?x.date:td,detail:String(x.detail||''),amount:fin(x.amount),gain:fin(x.gain),undone:!!x.undone};['q','p','tax','rev'].forEach(k=>{if(x[k]!=null&&isFinite(+x[k]))o.old[k]=+x[k]});if(Array.isArray(x.used))o.old.used=lots(x.used);const os=rsOk(x.rs);if(os)o.old.rs=os}return o};
   const funds=o.funds.filter(f=>f&&typeof f==='object'&&f.code!=null&&String(f.code).trim()).map(f=>{const log=sortLog((Array.isArray(f.log)?f.log:[]).filter(e=>e&&okD(e.d)&&pos(e.p)).map(e=>({d:e.d,p:+e.p})));
     return{code:String(f.code).trim().toUpperCase().replace(/[\s|]+/g,'-'),name:String(f.name||f.code),type:String(f.type||'Yatırım Fonu'),price:pos(f.price)||(log.length?log[log.length-1].p:0),
     tax:typeof f.tax==='number'&&f.tax>=0&&f.tax<1&&(f.tax>0||f.taxSet)?f.tax:defTax(f.type),taxSet:!!f.taxSet,lots:uniq(lots(f.lots)),
     hist:uniq((Array.isArray(f.hist)?f.hist:[]).filter(h=>h&&typeof h==='object').map(h=>opt(h,{id:idv(h.id),type:String(h.type||''),date:okD(h.date)?h.date:td,detail:String(h.detail||''),amount:fin(h.amount),gain:fin(h.gain),prev:Array.isArray(h.prev)?lots(h.prev):null,undone:!!h.undone}))),
-    log,chk:okD(f.chk)?f.chk:null}});
+    log,chk:okD(f.chk)?f.chk:null,...(rtsOk(f.rates).length?{rates:rtsOk(f.rates)}:{})}});
   // Aynı kodlu ikinci fon (ör. "abc" ve "ABC") ayrı kod alır: hiçbir fon kaybolmaz, işlemler karışmaz
   const seen=new Set();funds.forEach(f=>{let c=f.code,i=2;while(seen.has(c))c=f.code+'-'+(i++);f.code=c;seen.add(c)});
   // Güncel fiyat her zaman fiyat geçmişinin son kaydıdır
   funds.forEach(f=>{const L=f.log,last=L[L.length-1];if(f.price&&(!last||Math.abs(last.p-f.price)>1e-12))f.log=sortLog([...L.filter(e=>e.d!==td),{d:td,p:f.price}])});
-  return{funds,updatedAt:fin(o.updatedAt)}}
+  const gr=rtsOk(o.rates);return{funds,updatedAt:fin(o.updatedAt),...(gr.length?{rates:gr}:{})}}
 const addD=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
 // Fiyat geçmişi (en çok 4000 kayıt ≈ 15 yıl): tarihe göre sıralı, her güne tek kayıt, bir önceki kayıtla aynı olan fiyat (hafta sonu/tatil tekrarı) atılır
 function sortLog(a){const m=new Map();a.forEach(e=>m.set(e.d,e.p));const s=[...m].sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:0).map(([d,p])=>({d,p}));const o=[];for(const e of s)if(!o.length||Math.abs(o[o.length-1].p-e.p)>1e-12)o.push(e);return o.slice(-4000)}
@@ -698,15 +732,19 @@ function refOf(f,per){const L=f.log;if(!L.length)return null;const last=L[L.leng
   if(per==='daily')return L.length>1?{d:L[L.length-2].d,p:L[L.length-2].p,to:last.d}:{d:null,p:0,to:last.d};
   const cut=addD(last.d,-7);let r=null;for(const e of L)if(e.d<=cut)r=e;const partial=!r;if(!r&&L.length>1)r=L[0];
   return r?{d:r.d,p:r.p,to:last.d,partial}:{d:null,p:0,to:last.d,partial}}
-let S={funds:[mk('DCB','Deniz Portföy Para Piyasası Fonu','Para Piyasası',1.774494)],updatedAt:0},view={page:'home',code:null,tab:'lots',period:'total',rng:'1A',hm:'daily',txf:'all',txt:'all',yr:null,psort:'desc'},pend=null,lastPage=null;
+let S={funds:[mk('DCB','Deniz Portföy Para Piyasası Fonu','Para Piyasası',1.774494)],updatedAt:0},view={page:'home',src:{},code:null,tab:'lots',period:'total',rng:'1A',hm:'daily',txf:'all',txt:'all',yr:null,psort:'desc',fsort:'add'},pend=null,lastPage=null;
 try{const o=norm(JSON.parse(localStorage.getItem(KEY)||'null'));if(o)S=o}catch(e){}
 const Q=f=>f.lots.reduce((a,l)=>a+l.qty,0),C=f=>f.lots.reduce((a,l)=>a+l.qty*l.cost,0),V=f=>Q(f)*f.price,A=f=>Q(f)?C(f)/Q(f):0;
 const R=f=>f.hist.reduce((a,h)=>a+(h.type==='sell'&&!h.undone?h.gain:0),0);
 const sorted=f=>[...f.lots].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(+a.id||0)-(+b.id||0));
-function fifo(lots,q,p,rate){let r=q,c=0;for(const l of lots){if(r<=0)break;const t=Math.min(l.qty,r);c+=t*l.cost;r-=t}const sold=q-r,rev=sold*p,pr=rev-c,tax=pr>0?pr*rate:0;return{rev,pr,tax,net:rev-tax}}
+/* 1.9.23: rt = {b,s}. Satılan sepetlerin hepsi aynı orandaysa hesap eskisiyle birebir aynı; oranlar farklıysa kâr orana göre ayrı toplanır,
+   bir orandaki zarar başka orandaki kârdan düşülmez (temkinli tahmin) */
+function fifo(lots,q,p,rt){let r=q,c=0;const G=new Map();for(const l of lots){if(r<=0)break;const t=Math.min(l.qty,r),k=rateIn(rt,l.date);c+=t*l.cost;r-=t;G.set(k,(G.get(k)||0)+t*(p-l.cost))}
+  const sold=q-r,rev=sold*p,pr=rev-c,ks=[...G.keys()].sort((a,b)=>a-b);let tax=0;if(ks.length<2)tax=pr>0?pr*(ks.length?ks[0]:rt.b):0;else G.forEach((g,k)=>{if(g>0)tax+=g*k});
+  return{rev,pr,tax,net:rev-tax,rates:ks.length?ks:[rt.b]}}
 const sortL=a=>[...a].sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:(+x.id||0)-(+y.id||0));
 // FIFO satışı uygula: kalan sepetler + satışta kullanılan sepet parçaları (silme/düzenlemede geri koymak için)
-function sellRun(lots,q,p,rate){const L=sortL(lots),r=fifo(L,q,p,rate);let rem=q;const nl=[],used=[];
+function sellRun(lots,q,p,rt){const L=sortL(lots),r=fifo(L,q,p,rt);let rem=q;const nl=[],used=[];
   for(const l of L){if(rem<=0){nl.push(l);continue}const t=Math.min(l.qty,rem);rem-=t;used.push({id:l.id,date:l.date,qty:+t.toFixed(6),cost:l.cost});const left=+(l.qty-t).toFixed(6);if(left>1e-6)nl.push({...l,qty:left})}
   return{r,lots:nl,used}}
 // Gizlilik modunda kayıt açıklamalarındaki kâr/zarar ve stopaj tutarları gizlenir
@@ -725,10 +763,16 @@ function refLbl(per){if(per==='total')return'';const rs=S.funds.filter(f=>Q(f)>0
 const cur=()=>S.funds.find(f=>f.code===view.code);
 /* 1.9.19: a verilirse bildirimde "Geri al" düğmesi çıkar (data-act=a, data-id=id) ve bildirim daha uzun kalır */
 const toast=(m,a,id)=>{const t=$('#t');t.textContent=m;t.classList.toggle('act',!!a);if(a){const b=document.createElement('button');b.type='button';b.className='tact';b.dataset.act=a;if(id!=null)b.dataset.id=id;b.textContent='Geri al';t.append(b)}
-  t.classList.remove('show');void t.offsetWidth;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),a?5500:2800)};
+  t.classList.toggle('long',m.length>60);t.classList.remove('show');void t.offsetWidth;t.classList.add('show');clearTimeout(t._h);
+  /* 1.9.23: süre metnin uzunluğuna göre (uzun uyarı okunabilsin, en çok 9 sn); uzun bildirim dokununca kapanır */
+  t._h=setTimeout(()=>t.classList.remove('show'),Math.min(9000,Math.max(a?5500:2800,1200+m.length*55)))};
 /* Kalıcı kayıt: her değişiklik anında bu iPhone'daki uygulama deposuna yazılır */
 let saveOk=true,persisted=false;
-function save(r=true){S.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));saveOk=true}catch(e){saveOk=false;toast('Kaydedilemedi: depolama alanı dolu ya da kapalı.')}if(r)render()}
+const ser=()=>JSON.stringify(pack(S));
+function save(r=true){S.updatedAt=Date.now();try{localStorage.setItem(KEY,ser());saveOk=true}catch(e){saveOk=false;toast('Kaydedilemedi: depolama alanı dolu ya da kapalı.')}if(r)render();return saveOk}
+/* 1.9.23: başarı bildirimi yalnız kayıt gerçekten yapıldıysa çıkar (önceden "Kaydedilemedi" uyarısının üstüne "kaydedildi" yazılıyordu) */
+const okToast=(m,a,id)=>{if(saveOk)toast(m,a,id)};
+const saveWarn=()=>saveOk?'':`<div class="warn glass stale" role="alert"><div class="l"><b>Son değişiklikler kaydedilemedi</b><div class="sub wl">Depolama alanı dolu ya da kapalı. Uygulamayı kapatmadan önce yedek alın.</div></div><button class="rowbtn" data-act="exportfile">Yedekle</button></div>`;
 // iOS'tan bu uygulamanın verisini kendiliğinden silmemesini iste
 (async()=>{try{if(navigator.storage&&navigator.storage.persist){persisted=await navigator.storage.persisted()||await navigator.storage.persist()}}catch(e){}})();
 /* 1.9.19 — Son silinenler: silinen fon, fiyat kaydı ve yedek yüklenmeden önceki portföy bu cihazda 30 gün saklanır.
@@ -743,11 +787,11 @@ function trAdd(o){const bak=[...TR],x={id:'t'+uid(),at:Date.now(),...o};let cur=
   while(cur.length){try{localStorage.setItem(TRK,JSON.stringify(cur));TR=cur;return cur.includes(x)?x.id:null}catch(e){if(cur.length===1){TR=bak;return null}cur.pop()}}
   TR=bak;return null}
 function trDel(id){TR=TR.filter(x=>x.id!==id);trSave()}
-const snap=()=>({funds:JSON.parse(JSON.stringify(S.funds)),updatedAt:S.updatedAt});
+const snap=()=>JSON.parse(ser());
 const BK='fon-son-yedek';let lastBackup=0;try{lastBackup=+localStorage.getItem(BK)||0}catch(e){}
 function markBackup(){lastBackup=Date.now();try{localStorage.setItem(BK,String(lastBackup))}catch(e){}render()}
 const backupAge=()=>lastBackup?Math.floor((Date.now()-lastBackup)/864e5):null;
-async function exportFile(){const name='fon-portfoyu-yedek-'+today()+'.json',file=new File([JSON.stringify(S)],name,{type:'application/json'});
+async function exportFile(){const name='fon-portfoyu-yedek-'+today()+'.json',file=new File([ser()],name,{type:'application/json'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Fon portföyü yedeği'});markBackup();toast('Yedek dosyası paylaşıldı.');return}}catch(e){if(e&&e.name==='AbortError')return}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);markBackup();toast('Yedek dosyası indirildi.')}catch(e){toast('Dosya oluşturulamadı; yedek kodunu kopyalayın.')}}
 
@@ -771,9 +815,9 @@ const I={
   home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/></svg>',
   pie:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3v9h9A9 9 0 1 1 12 3Z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15Z"/></svg>',
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>'};
-const FC=['--f1','--f2','--f3','--f4','--f5','--f6'];
-// Her fona listedeki sırasına göre ayrı renk (6 fona kadar çakışma yok)
-const col=code=>{const i=Math.max(0,S.funds.findIndex(f=>f.code===code));return`var(${FC[i%FC.length]})`};
+const FC=Array.from({length:12},(_,i)=>'--f'+(i+1));
+// Her fona listedeki sırasına göre ayrı renk (1.9.23: 12 hazır renk, sonrası üretilir; hiçbir fon başkasının rengini almaz)
+const col=code=>{const i=Math.max(0,S.funds.findIndex(f=>f.code===code));return i<FC.length?`var(${FC[i]})`:`hsl(${Math.round((i-FC.length)*137.5+25)%360} 48% 42%)`};
 const av=(f,cls='')=>`<span class="av ${cls}" style="--c:${col(f.code)}">${esc(f.code.slice(0,3))}</span>`;
 const big=v=>{if(priv)return`<span class="cur">₺</span>${MASK}`;const [i,d]=NF.format(+v||0).split(',');return`<span class="cur">₺</span>${i}<span class="dec">,${d}</span>`};
 const FMT={big:v=>big(v),money:v=>money(v),sgn:v=>sgn(v),pc:v=>pc(v),pcabs:v=>pc(v).slice(1)};
@@ -781,7 +825,7 @@ const FMT={big:v=>big(v),money:v=>money(v),sgn:v=>sgn(v),pc:v=>pc(v),pcabs:v=>pc
 const T=(k,v,f)=>`<span data-tw="${esc(k)}" data-v="${v}" data-f="${f}">${FMT[f](v)}</span>`;
 const chipH=(x,per,k)=>`<div class="chg"><span class="chip ${x.v>=0?'up':'dn'}">${x.v>=0?'▲':'▼'} ${T(k+'-p',x.p,'pcabs')}</span><span class="${x.v>=0?'up':'dn'}">${T(k+'-v',x.v,'sgn')}</span>${per?`<span class="per">${per}</span>`:''}</div>`;
 
-function modal(h,nofocus){const m=$('#m'),was=m.classList.contains('open')&&!m.classList.contains('closing');++closeTok;m.classList.remove('closing','fading');m.oninput=null;m.innerHTML='<div class="scrim'+(was?' noanim':'')+'"></div><div class="sheet glass'+(was?' noanim swap':'')+'" role="dialog" aria-modal="true"><div class="grab"></div>'+h+'</div>';m.classList.add('open');lockScroll();dpEnhance(m);const i=!nofocus&&m.querySelector('input:not([readonly]):not([type=date]):not([type=hidden])');if(i)setTimeout(()=>i.focus(),50)}
+function modal(h,nofocus){const m=$('#m'),was=m.classList.contains('open')&&!m.classList.contains('closing');++closeTok;m.classList.remove('closing','fading');m.oninput=null;sure='';m.innerHTML='<div class="scrim'+(was?' noanim':'')+'"></div><div class="sheet glass'+(was?' noanim swap':'')+'" role="dialog" aria-modal="true"><div class="grab"></div>'+h+'</div>';m.classList.add('open');lockScroll();dpEnhance(m);const i=!nofocus&&m.querySelector('input:not([readonly]):not([type=date]):not([type=hidden])');if(i)setTimeout(()=>i.focus(),50)}
 let closeTok=0;
 /* 1.9.14 — Cam takvim (iOS Liquid Glass tarzı). iOS'un yerel tarih penceresine animasyon/stil verilemediği için kendi
    takvimimiz: değeri tutan alan gizli (id ve YYYY-AA-GG değeri aynı, hesap kodu değişmez), görünen kutuya dokununca
@@ -855,7 +899,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(DP)dpClose();els
    kendi kaydırılabilir içeriğinde (ve takvimde) çalışır, karartılmış zeminde ve kaydırılamayan yerde engellenir. */
 let lockY=null;const curY=()=>lockY!==null?lockY:scrollY;
 function lockScroll(){if(lockY!==null)return;lockY=scrollY;const b=document.body.style;b.position='fixed';b.top=-lockY+'px';b.left='0';b.right='0';b.width='100%';root.classList.add('mlock')}
-function unlockScroll(){if(lockY===null)return;const y=lockY;lockY=null;const b=document.body.style;b.position=b.top=b.left=b.right=b.width='';root.classList.remove('mlock');scrollTo({top:y,left:0,behavior:'instant'})}
+function unlockScroll(){if(plan)plan.cur=null;if(lockY===null)return;const y=lockY;lockY=null;const b=document.body.style;b.position=b.top=b.left=b.right=b.width='';root.classList.remove('mlock');scrollTo({top:y,left:0,behavior:'instant'})}
 function canScroll(el,dx,dy){const ax=Math.abs(dx)>Math.abs(dy);for(;el&&el!==document.body&&el.nodeType===1;el=el.parentElement){const cs=getComputedStyle(el);
   if(ax){if(/auto|scroll/.test(cs.overflowX)&&el.scrollWidth>el.clientWidth+1)return true}else if(/auto|scroll/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight+1)return true}return false}
 let lkT=null;
@@ -869,7 +913,7 @@ const fld=(id,l,v='',x='')=>`<div class="f"><div class="lh"><label for="${id}">$
 const txt=(id,l,v='',a='')=>`<div class="f"><div class="lh"><label for="${id}">${l}</label></div><input id="${id}" autocomplete="off" value="${esc(v)}" ${a}></div>`;
 const g=id=>{const e=$('#'+id);return e?e.value:''},setv=(id,v)=>{const e=$('#'+id);if(e)e.value=v};
 const segH=(act,items,on)=>`<div class="seg" data-seg="${act}" role="tablist"><i class="thumb" aria-hidden="true"></i>${items.map(([k,t])=>`<button role="tab" aria-selected="${on===k}" data-act="${act}" data-id="${k}" class="${on===k?'on':''}">${t}</button>`).join('')}</div>`;
-const hdr=(title)=>`<header class="hdr"><div><div class="eyebrow"><i class="dot ${saveOk?'on':''}"></i>${saveOk?'Bu iPhone’da kayıtlı':'Kayıt başarısız'}</div><h1>${title}</h1></div>${title==='Ayarlar'?'':`<div class="hbtns"><button class="ib glass" data-act="priv" aria-label="${priv?'Tutarları göster':'Tutarları gizle'}" aria-pressed="${priv}">${priv?I.eyeOff:I.eye}</button>${title==='Portföy'?`<button class="ib glass" data-act="themetoggle" aria-label="${isDark()?'Açık moda geç':'Koyu moda geç'}">${isDark()?I.sun:I.moon}</button><button class="ib glass" data-act="newfund" aria-label="Fon ekle">${I.plus}</button>`:''}</div>`}</header>`;
+const hdr=(title)=>`<header class="hdr"><div><div class="eyebrow"><i class="dot ${saveOk?'on':''}"></i>${saveOk?'Bu iPhone’da kayıtlı':'Kayıt başarısız'}</div><h1>${title}</h1></div>${title==='Ayarlar'?'':`<div class="hbtns"><button class="ib glass" data-act="priv" aria-label="${priv?'Tutarları göster':'Tutarları gizle'}" aria-pressed="${priv}">${priv?I.eyeOff:I.eye}</button>${title==='Portföy'?`<button class="ib glass" data-act="themetoggle" aria-label="${isDark()?'Açık moda geç':'Koyu moda geç'}">${isDark()?I.sun:I.moon}</button><button class="ib glass" data-act="newfund" aria-label="Fon ekle">${I.plus}</button>`:''}</div>`}</header>${saveWarn()}`;
 /* 1.9.13: üst butonlar sayfaya göre — Portföy: göz + tema + ekle; Özet: yalnız göz; Ayarlar: yok (tema Görünüm'de) */
 
 /* ================= 1.9 — yeni modüller ================= */
@@ -879,6 +923,9 @@ I.trash='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width
 I.chev='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
 
 const PARENT={detail:'home',tx:'overview',year:'overview',trash:'settings'};
+/* 1.9.23: alt sayfa hangi sayfadan açıldıysa oraya dönülür (view.src); PARENT yalnız varsayılandır */
+const parentOf=p=>PARENT[p]?(view.src[p]||PARENT[p]):null,rootOf=p=>{for(let i=0;i<5&&parentOf(p);i++)p=parentOf(p);return p};
+const backLbl=()=>{const p=parentOf(view.page);return p==='detail'?esc(view.code||'Fon'):{home:'Portföy',overview:'Özet',year:'Yıllık özet',settings:'Ayarlar'}[p]||'Geri'};
 const AYLAR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 const ayAd=ym=>{const [y,m]=String(ym).split('-');return (AYLAR[+m-1]||'')+' '+esc(y||'')};
 
@@ -913,9 +960,11 @@ function sellClash(f,d,u,skip){if(!u.length)return null;const mx=u.reduce((a,b)=
 function buyClash(f,l){return f.hist.find(x=>x.type==='sell'&&!x.undone&&x.date>=l.date&&(usedOf(f,x)||[]).some(y=>String(y.id)!==String(l.id)&&lc(l,y)<0))||null}
 const clashMsg=(x,buy)=>`${dTR(x.date)} tarihli satış, ${buy?'bu alımdan daha yeni bir sepeti':'bu satışın kullanacağı sepetlerden daha eski bir sepeti'} kullanmış. FIFO sırası bozulmasın diye önce o satışı silin${buy?'':' ya da bu satışı o tarihten sonraya girin'}.`;
 // Satışın kendi stopaj oranı (fonun oranı sonradan değiştiyse eski satış eski oranla kalır)
-const rateOf=(f,h)=>{const s=sellInfo(h);return s.pr>0.005&&s.tax>=0?Math.round(s.tax/s.pr*1000)/1000:f.tax};
+/* 1.9.23: {b,s} döner. Birden çok oranlı satışta oranlar kayıtta saklıdır (h.rs) */
+const rateOf=(f,h)=>{if(h.rs)return h.rs;const s=sellInfo(h),r=s.pr>0.005&&s.tax>=0?Math.round(s.tax/s.pr*1000)/1000:f.tax;return f.rates&&Math.abs(r-f.tax)<.0015?rtOf(f):{b:r,s:[]}};
+const rsv=rt=>rt.s.length?{rs:rt}:{};
 function putBack(lots,used){const o=lots.map(l=>({...l}));used.forEach(u=>{const e=o.find(l=>String(l.id)===String(u.id));if(e)e.qty=+(e.qty+u.qty).toFixed(6);else o.push({id:u.id,date:u.date,qty:u.qty,cost:u.cost})});return o}
-const keepOld=h=>{const o={date:h.date,detail:h.detail,amount:h.amount,gain:h.gain,undone:h.undone};['q','p','tax','rev'].forEach(k=>{if(h[k]!=null)o[k]=h[k]});if(h.used)o.used=h.used;return o};
+const keepOld=h=>{const o={date:h.date,detail:h.detail,amount:h.amount,gain:h.gain,undone:h.undone};['q','p','tax','rev'].forEach(k=>{if(h[k]!=null)o[k]=h[k]});if(h.used)o.used=h.used;if(h.rs)o.rs=h.rs;return o};
 // Bir işlem kaydı düzenlenebilir/silinebilir mi? (neden olmadığı da söylenir)
 function txCan(f,h){if(h.undone)return{ok:false,why:'Bu işlem zaten silinmiş.'};if(h.type==='buy'){const l=lotOf(f,h),b=buyInfo(h);if(!l)return{ok:false,why:'Bu alımın sepeti artık portföyde yok (tamamı satılmış ya da silinmiş). Önce ilgili satışı silin.'};
     if(b.q?Math.abs(l.qty-b.q)>(+h.q>0?1e-6:6e-4):Math.abs(l.qty*l.cost-(+h.amount||0))>.01)return{ok:false,why:'Bu alımın bir kısmı satılmış. Düzenlemek ya da silmek için önce ilgili satışı silin.'};return{ok:true,lot:l}}
@@ -940,8 +989,9 @@ function realOf(funds){let v=0,c=0,ci=0,miss=0;funds.forEach(f=>f.lots.forEach(l
   if(!(c>0))return null;return{nom:(v/c-1)*100,inf:(ci/c-1)*100,real:(v/ci-1)*100,v,c,ci,miss}}
 function yearInfl(Y){const t=tufeIx();if(!t)return null;let v=1,n=0,lastM=null;for(let m=1;m<=12;m++){const k=`${Y}-${String(m).padStart(2,'0')}`;if(TUFE.m[k]){v*=1+(+TUFE.m[k][1]||0)/100;n++;lastM=k}}return n?{p:(v-1)*100,n,lastM}:null}
 const infLbl=i=>i.n===12?'Ocak–Aralık':i.n===1?'Ocak':'Ocak–'+AYLAR[+i.lastM.slice(5)-1];
+let tufeAt=0; // 1.9.23: uygulama açık kaldıysa 3 saatte bir, uygulamaya dönünce yeniden bakılır
 async function loadTufe(){if(location.protocol==='file:')return;try{const r=await fetch('tufe.json',{cache:'no-store'});if(!r.ok)return;const j=tufeClean(await r.json());if(!j)return;
-  const ch=!TUFE||TUFE.son!==j.son||TUFE.guncelleme!==j.guncelleme;TUFE=j;TIX=null;try{localStorage.setItem(TFK,JSON.stringify(j))}catch(e){}if(ch&&!sheetOpen()&&!sw&&!scr)render()}catch(e){}}
+  const ch=!TUFE||TUFE.son!==j.son||TUFE.guncelleme!==j.guncelleme;TUFE=j;TIX=null;tufeAt=Date.now();try{localStorage.setItem(TFK,JSON.stringify(j))}catch(e){}if(ch&&!sheetOpen()&&!sw&&!scr)render()}catch(e){}}
 
 /* --- Değer grafiği --- */
 const RNG=[['1H',7],['1A',30],['3A',91],['1Y',365],['all',1e5]],RNGL={'1H':'Son 1 hafta','1A':'Son 1 ay','3A':'Son 3 ay','1Y':'Son 1 yıl',all:'Tüm zamanlar'};
@@ -1056,13 +1106,15 @@ function bulkParse(){const codes=new Set(S.funds.map(f=>f.code)),res=parsePaste(
 function bulkOk(){const d0=g('bp_d')||today(),e=$('#bp_e');if(!isDate(d0)||d0>today()){e.textContent='İleri tarihli fiyat girilemez.';return}
   const ch=[];let bad=false;S.funds.forEach((f,i)=>{const inp=$('#bp_'+i);if(!inp||!inp.value.trim())return;const p=pn(inp.value);if(!(p>0)){bad=true;inp.classList.add('bad');return}ch.push({f,d:inp.dataset.d||d0,p})});
   if(bad){e.textContent='İşaretli kutulara geçerli bir fiyat girin.';return}if(!ch.length){e.textContent='En az bir fonun fiyatını girin.';return}
+  const od=ch.map(c=>({...c,r:oddRef(c.f,c.d,c.p,true)})).filter(c=>c.r),ok=od.map(c=>c.f.code+c.d+c.p).join('|');
+  if(od.length&&sure!==ok){sure=ok;od.forEach(c=>{const i=$('#bp_'+S.funds.indexOf(c.f));if(i)i.classList.add('bad')});e.textContent=od.map(c=>`${c.f.code}: son ${num(c.r.p,6)} ₺, yazılan ${num(c.p,6)} ₺`).join(' · ')+'. Virgülü kontrol edin; doğruysa Kaydet’e bir kez daha dokunun.';return}sure='';
   // Yapıştırılan eski günler önce, kutudaki fiyat en son yazılır (aynı tarihte kutudaki fiyat geçerli)
   const xs=bulkX.filter(x=>{const inp=$('#bp_'+x.i);return S.funds[x.i]&&inp&&inp.value.trim()}).map(x=>({f:S.funds[x.i],d:x.d,p:x.p}));ch.unshift(...xs);
-  const touched=new Set();ch.forEach(({f,d,p})=>{f.log=sortLog([...f.log.filter(e=>e.d!==d),{d,p}]);f.price=f.log[f.log.length-1].p;if(!f.chk||d>f.chk)f.chk=d;touched.add(f)});closeM();save();toast(touched.size+' fonun fiyatı kaydedildi.')}
+  const touched=new Set();ch.forEach(({f,d,p})=>{f.log=sortLog([...f.log.filter(e=>e.d!==d),{d,p}]);f.price=f.log[f.log.length-1].p;if(!f.chk||d>f.chk)f.chk=d;touched.add(f)});closeM();save();okToast(touched.size+' fonun fiyatı kaydedildi.')}
 
 /* --- Ortak parçalar --- */
 const chipsH=(act,items,on)=>`<div class="chips" role="tablist">${items.map(([k,t])=>`<button role="tab" aria-selected="${on===k}" class="chipb ${on===k?'on':''}" data-act="${act}" data-id="${esc(k)}">${t}</button>`).join('')}</div>`;
-const dnav=(back,right='')=>`<div class="dnav"><button class="cap glass" data-act="back">${I.back}<span>${back}</span></button>${right}</div>`;
+const dnav=(back,right='')=>`<div class="dnav"><button class="cap glass" data-act="back">${I.back}<span>${back}</span></button>${right}</div>${saveWarn()}`;
 
 /* --- İşlem geçmişi sayfası --- */
 function txAll(){const a=[];S.funds.forEach(f=>f.hist.forEach(h=>{if((h.type==='buy'||h.type==='sell')&&!h.undone)a.push({f,h})}));return a.sort((x,y)=>x.h.date<y.h.date?1:x.h.date>y.h.date?-1:(+y.h.id||0)-(+x.h.id||0))}
@@ -1071,9 +1123,9 @@ function txPage(){const all=txAll(),ff=view.txf||'all',ft=view.txt||'all';
   const L=all.filter(x=>(ff==='all'||x.f.code===ff)&&(ft==='all'||x.h.type===ft));let tb=0,ts=0;L.forEach(({h})=>{if(h.type==='buy')tb+=h.amount;else ts+=sellInfo(h).net});
   let lastM='',body='';L.forEach(({f,h})=>{const m=h.date.slice(0,7);if(m!==lastM){body+=`${lastM?'</div>':''}<div class="mhd">${ayAd(m)}</div><div class="list glass">`;lastM=m}
     const s=h.type==='sell',info=s?sellInfo(h):buyInfo(h);
-    body+=`<button class="row" data-k="tx-${esc(h.id)}" data-act="txopen" data-id="${esc(f.code)}|${esc(h.id)}">${av(f)}<div class="l"><b>${s?'Satış':'Alım'} · ${esc(f.code)}</b><div class="sub">${dTR(h.date)}${info.q?` · ${qn(info.q)} adet × ${num(info.p,6)} ₺`:''}</div></div><div class="r"><b class="${s?'up':''}">${s?'+':'−'}${money(s?info.net:h.amount)}</b>${s?`<div class="d ${info.gain>=0?'up':'dn'}">K/Z ${sgn(info.gain)}</div>`:''}</div></button>`});
+    body+=`<button class="row" data-k="tx-${esc(h.id)}" data-act="txopen" data-id="${esc(f.code)}|${esc(h.id)}">${av(f)}<div class="l"><b>${s?'Satış':'Alım'} · ${esc(f.code)}</b><div class="sub">${dTR(h.date)}</div>${info.q?`<div class="sub wl">${qn(info.q)} adet × ${num(info.p,6)} ₺</div>`:''}</div><div class="r"><b class="${s?'up':''}">${s?'+':'−'}${money(s?info.net:h.amount)}</b>${s?`<div class="d ${info.gain>=0?'up':'dn'}">K/Z ${sgn(info.gain)}</div>`:''}</div></button>`});
   if(lastM)body+='</div>';
-  return `${dnav('Özet')}<header class="hdr"><div><h1>İşlem geçmişi</h1></div></header>
+  return `${dnav(backLbl())}<header class="hdr"><div><h1>İşlem geçmişi</h1></div></header>
   ${chipsH('txf',[['all','Tüm fonlar'],...S.funds.map(f=>[f.code,esc(f.code)])],view.txf||'all')}
   ${segH('txt',[['all','Tümü'],['buy','Alımlar'],['sell','Satışlar']],ft)}
   <div class="pv txsum"><div><span>${L.length} işlem · toplam alım</span><b>${money(tb)}</b></div><div><span>Satışlardan ele geçen (net)</span><b>${money(ts)}</b></div></div>
@@ -1096,31 +1148,31 @@ function txEdit(id){const x=findTx(id);if(!x)return;const {f,h}=x,s=h.type==='se
   <div id="x_pv"></div><p class="err" id="x_e"></p>
   <div class="btns"><button class="btn plain" data-act="close">Vazgeç</button><button class="btn pri" data-act="txeditok" data-id="${esc(id)}">Kaydet</button></div>`);
   if(s){const upd=()=>{const q=pn(g('x_q')),p=pn(g('x_p')),d=isDate(g('x_d'))?g('x_d'):h.date,av=avOn(d),el=$('#x_pv');$('#x_av').textContent='en çok '+qn(av);if(!(q>0&&p>0)||q>av+1e-6){el.innerHTML='';return}const r=sellRun(byDate(base0,d).ok,Math.min(q,av),p,rt).r;
-    el.innerHTML=`<div class="pv"><div><span>FIFO kâr / zarar</span><b class="${r.pr>=0?'up':'dn'}">${sgn(r.pr)}</b></div><div><span>Stopaj (${rateTxt(rt)}, satıştaki oran)</span><b class="dn">−${money(r.tax)}</b></div><div class="tot"><span>Net ele geçen</span><b>${money(r.net)}</b></div></div>`};$('#m').oninput=upd;upd()}}
+    el.innerHTML=`<div class="pv"><div><span>FIFO kâr / zarar</span><b class="${r.pr>=0?'up':'dn'}">${sgn(r.pr)}</b></div><div><span>Stopaj (${ratesTxt(r.rates)}, satıştaki oran)</span><b class="dn">−${money(r.tax)}</b></div><div class="tot"><span>Net ele geçen</span><b>${money(r.net)}</b></div></div>`};$('#m').oninput=upd;upd()}}
 function txEditOk(id){const x=findTx(id);if(!x)return;const {f,h}=x,s=h.type==='sell',cn=txCan(f,h),e=$('#x_e');if(!cn.ok){e.textContent=cn.why;return}
   const q=pn(g('x_q')),p=pn(g('x_p')),d=g('x_d');if(!(q>0&&p>0)){e.textContent='Geçerli bir adet ve birim fiyat girin.';return}if(!isDate(d)||d>today()){e.textContent='İleri tarihli işlem girilemez.';return}
-  const old=keepOld(h);
+  const old=keepOld(h),odd=()=>Math.abs(p-(+h.p||0))>1e-9&&oddStop(f,d,p,e);
   if(!s&&d<h.date&&f.hist.some(x=>x.type==='sell'&&!x.undone&&x.date>=d&&x.date<h.date)){e.textContent='Bu alım, arada yapılmış bir satıştan önceye alınamaz (FIFO sırası bozulur). Önce o satışı silin.';return}
-  if(!s){const cl=buyClash(f,{id:cn.lot.id,date:d});if(cl){e.textContent=clashMsg(cl,true);return}
+  if(!s){const cl=buyClash(f,{id:cn.lot.id,date:d});if(cl){e.textContent=clashMsg(cl,true);return}if(odd())return;
     const nl=f.lots.map(l=>l===cn.lot?{...l,date:d,qty:q,cost:p}:l);commit(f,'edit',today(),`${dTR(old.date)} tarihli alım düzenlendi → ${dTR(d)}, ${num(q)} adet × ${num(p,6)} ₺.`,0,nl,0,{ref:h.id,old});
     Object.assign(h,{date:d,q,p,amount:q*p,detail:buyTxt(q,p),lot:cn.lot.id})}
   else{const bd=byDate(putBack(f.lots,cn.used),d),avail=sumQ(bd.ok);if(q>avail+1e-6){e.textContent=`${dTR(d)} tarihinde en çok ${qn(avail)} adet satılabilir.`;return}
-    const sq=Math.min(q,avail),r=sellRun(bd.ok,sq,p,rateOf(f,h)),cl=sellClash(f,d,r.used,h);if(cl){e.textContent=clashMsg(cl,false);return}
+    const sq=Math.min(q,avail),rt=rateOf(f,h),r=sellRun(bd.ok,sq,p,rt),cl=sellClash(f,d,r.used,h);if(cl){e.textContent=clashMsg(cl,false);return}if(odd())return;
     commit(f,'edit',today(),`${dTR(old.date)} tarihli satış düzenlendi → ${dTR(d)}, ${num(sq)} adet × ${num(p,6)} ₺.`,0,[...r.lots,...bd.later],0,{ref:h.id,old});
-    Object.assign(h,{date:d,q:sq,p,used:r.used,tax:r.r.tax,rev:r.r.rev,gain:r.r.pr-r.r.tax,amount:-r.r.net,detail:sellTxt(sq,p,r.r)})}
-  closeM();save();toast('İşlem düzenlendi. Fonun Geçmiş sekmesinden geri alabilirsiniz.')}
+    Object.assign(h,{date:d,q:sq,p,used:r.used,tax:r.r.tax,rev:r.r.rev,gain:r.r.pr-r.r.tax,amount:-r.r.net,detail:sellTxt(sq,p,r.r),...rsv(rt)})}
+  closeM();save();okToast('İşlem düzenlendi. Fonun Geçmiş sekmesinden geri alabilirsiniz.')}
 function txDel(id){const x=findTx(id);if(!x)return;const {f,h}=x,s=h.type==='sell';
   modal(`<h3>${s?'Satış':'Alım'} silinsin mi?</h3><p>${esc(f.code)} · ${dTR(h.date)} · ${esc(dtl(h.detail))}</p><p class="sub" style="white-space:normal">${s?'Satılan adetler portföye geri konur, bu satışın kâr/zararı ve stopajı hesaplardan çıkar.':'Bu alımın sepeti portföyden çıkarılır.'} Ayarlar › Son silinenler’den geri getirebilirsiniz.</p>
   <div class="btns"><button class="btn plain" data-act="close">Vazgeç</button><button class="btn red" data-act="txdelok" data-id="${esc(id)}">Evet, sil</button></div>`)}
 function txDelOk(id){const x=findTx(id);if(!x)return;const {f,h}=x,s=h.type==='sell',cn=txCan(f,h);if(!cn.ok){toast(cn.why);closeM();return}const old=keepOld(h);
   if(!s){const b=buyInfo(h);commit(f,'delete',today(),`${dTR(h.date)} tarihli alım silindi (${num(b.q||cn.lot.qty)} adet).`,-h.amount,f.lots.filter(l=>l!==cn.lot),0,{ref:h.id,old})}
   else{const i=sellInfo(h);commit(f,'delete',today(),`${dTR(h.date)} tarihli satış silindi; ${num(i.q)} adet portföye geri kondu.`,0,putBack(f.lots,cn.used),0,{ref:h.id,old})}
-  h.undone=true;closeM();save();toast('İşlem silindi.','trtx',f.code+'|'+h.id)}
+  h.undone=true;closeM();save();okToast('İşlem silindi.','trtx',f.code+'|'+h.id)}
 
 /* --- 1.9.19: Geri getirme --- */
 /* Fonun en son değişikliğini geri alır (Geçmiş sekmesindeki "Geri al") */
 function undoLast(f){const h=f.hist.find(x=>!x.undone&&x.prev);if(!h)return null;f.lots=h.prev;h.undone=true;
-  if(h.ref!=null&&h.old){const t=f.hist.find(x=>String(x.id)===String(h.ref));if(t){['q','p','tax','rev','used'].forEach(k=>{if(!(k in h.old))delete t[k]});Object.assign(t,h.old)}}return h}
+  if(h.ref!=null&&h.old){const t=f.hist.find(x=>String(x.id)===String(h.ref));if(t){['q','p','tax','rev','used','rs'].forEach(k=>{if(!(k in h.old))delete t[k]});Object.assign(t,h.old)}}return h}
 // Sepet kaydı olmadan silinmiş sepet: silme kaydından önceki ve sonraki sepetlerin farkı
 function lostLot(f,e){const i=f.hist.indexOf(e);if(i<0||!e.prev)return null;const after=i>0?f.hist[i-1].prev:f.lots;if(!after)return null;
   const l=e.prev.find(p=>!after.some(a=>String(a.id)===String(p.id)));if(!l)return null;
@@ -1137,7 +1189,7 @@ const trBack=()=>{if(view.page==='trash')render()};
 function trTx(id){const x=findTx(id);if(!x){toast('Kayıt bulunamadı.');return}const {f,h}=x,s=h.type==='sell';
   if(!h.undone){toast('Bu işlem zaten portföyde.');return}
   const top=f.hist.find(y=>!y.undone&&y.prev);
-  if(top&&(top.type==='delete'&&top.ref!=null&&String(top.ref)===String(h.id))){undoLast(f);closeM();save();toast((s?'Satış':'Alım')+' geri getirildi.');return}
+  if(top&&(top.type==='delete'&&top.ref!=null&&String(top.ref)===String(h.id))){undoLast(f);closeM();save();okToast((s?'Satış':'Alım')+' geri getirildi.');return}
   if(!s){const b=buyInfo(h);if(!(b.q>0&&b.p>0)){toast('Bu eski kaydın adet ve fiyatı okunamadı; geri getirilemiyor.');return}
     const lid=h.lot!=null&&!f.lots.some(l=>String(l.id)===String(h.lot))?h.lot:uid(),old=keepOld(h),cl=buyClash(f,{id:lid,date:h.date});if(cl){toast(clashMsg(cl,true));return}
     commit(f,'restore',today(),`${dTR(h.date)} tarihli alım geri getirildi (${num(b.q)} adet).`,b.q*b.p,[...f.lots,{id:lid,date:h.date,qty:b.q,cost:b.p}],0,{ref:h.id,old});
@@ -1145,28 +1197,28 @@ function trTx(id){const x=findTx(id);if(!x){toast('Kayıt bulunamadı.');return}
   else{const i=sellInfo(h);if(!(i.q>0&&i.p>0)){toast('Bu eski kaydın adet ve fiyatı okunamadı; geri getirilemiyor.');return}
     if(laterSell(f,h)){toast('Bu satıştan sonraki bir tarihte satış var. FIFO sırası bozulmasın diye önce o satışı silin.');return}
     const bd=byDate(f.lots,h.date),av=sumQ(bd.ok);if(i.q>av+1e-6){toast(`${dTR(h.date)} tarihinde portföyde ${qn(av)} adet var; ${qn(i.q)} adetlik satış geri getirilemiyor.`);return}
-    const sq=Math.min(i.q,av),old=keepOld(h),r=sellRun(bd.ok,sq,i.p,rateOf(f,h));
+    const sq=Math.min(i.q,av),old=keepOld(h),rt=rateOf(f,h),r=sellRun(bd.ok,sq,i.p,rt);
     commit(f,'restore',today(),`${dTR(h.date)} tarihli satış geri getirildi (${num(sq)} adet).`,0,[...r.lots,...bd.later],0,{ref:h.id,old});
-    Object.assign(h,{undone:false,q:sq,p:i.p,used:r.used,tax:r.r.tax,rev:r.r.rev,gain:r.r.pr-r.r.tax,amount:-r.r.net,detail:sellTxt(sq,i.p,r.r)})}
-  closeM();save();toast((s?'Satış':'Alım')+' geri getirildi.')}
+    Object.assign(h,{undone:false,q:sq,p:i.p,used:r.used,tax:r.r.tax,rev:r.r.rev,gain:r.r.pr-r.r.tax,amount:-r.r.net,detail:sellTxt(sq,i.p,r.r),...rsv(rt)})}
+  closeM();save();okToast((s?'Satış':'Alım')+' geri getirildi.')}
 function trLot(id){const [c,eid]=splitId(id),f=S.funds.find(x=>x.code===c),e=f&&f.hist.find(x=>String(x.id)===eid);if(!e||e.undone){toast('Kayıt bulunamadı.');return}
-  if(f.hist.find(y=>!y.undone&&y.prev)===e){undoLast(f);save();toast('Sepet geri getirildi.');return}
+  if(f.hist.find(y=>!y.undone&&y.prev)===e){undoLast(f);save();okToast('Sepet geri getirildi.');return}
   const l=lostLot(f,e);if(!l){toast('Bu sepet zaten portföyde.');return}const cl=buyClash(f,l);if(cl){toast(clashMsg(cl,true));return}
-  commit(f,'restore',today(),`${dTR(l.date)} tarihli ${num(l.qty)} adetlik sepet geri getirildi.`,l.qty*l.cost,putBack(f.lots,[l]),0);save();toast('Sepet geri getirildi.')}
+  commit(f,'restore',today(),`${dTR(l.date)} tarihli ${num(l.qty)} adetlik sepet geri getirildi.`,l.qty*l.cost,putBack(f.lots,[l]),0);save();okToast('Sepet geri getirildi.')}
 /* Son silinenler deposundaki fon / fiyat kaydı / önceki portföy */
 function trRestore(tid,sure){const x=TR.find(y=>y.id===tid);if(!x){toast('Bu kayıt artık yok.');return}
   if(x.kind==='fund'){if(S.funds.some(f=>f.code===x.code)){toast(`${x.code} kodlu bir fon zaten var; geri getirmek için önce onu silin.`);return}
     const n=norm({funds:[x.data]});if(!n||!n.funds.length){toast('Kayıt okunamadı.');return}
-    S.funds.splice(Math.min(+x.pos>=0?+x.pos:S.funds.length,S.funds.length),0,n.funds[0]);trDel(tid);save();toast(x.code+' geri getirildi.');return}
+    S.funds.splice(Math.min(+x.pos>=0?+x.pos:S.funds.length,S.funds.length),0,n.funds[0]);trDel(tid);save();okToast(x.code+' geri getirildi.');return}
   if(x.kind==='price'){const f=S.funds.find(y=>y.code===x.code);if(!f){toast(`${x.code} portföyde yok; önce fonu geri getirin.`);return}
     const add=(Array.isArray(x.lost)?x.lost:[{d:x.d,p:x.p}]).filter(e=>e&&isDate(e.d)&&+e.p>0&&!f.log.some(l=>l.d===e.d)).map(e=>({d:e.d,p:+e.p}));trDel(tid);
     if(add.length){f.log=sortLog([...f.log,...add]);f.price=f.log[f.log.length-1].p}save();
-    if(sheetOpen()&&$('#p_v')&&view.code===f.code)priceModal(f);
-    toast(add.length?'Fiyat kaydı geri getirildi.':'O tarihe yeni bir fiyat girilmiş; eski kayıt geri getirilmedi.');return}
+    if(sheetOpen()&&$('#p_v')&&view.code===f.code)priceModal(f,true);
+    okToast(add.length?'Fiyat kaydı geri getirildi.':'O tarihe yeni bir fiyat girilmiş; eski kayıt geri getirilmedi.');return}
   if(x.kind==='state'){const n=norm(x.data);if(!n){toast('Kayıt okunamadı.');trDel(tid);trBack();return}
     if(!sure){modal(`<h3>Önceki portföy geri yüklensin mi?</h3><p>${n.funds.length} fon: ${n.funds.map(f=>esc(f.code)).join(', ')||'—'}</p><p class="sub" style="white-space:normal">Şu anki portföyünüzün yerine geçer. Şu anki portföy de Son silinenler’e taşınır; istediğinizde geri dönebilirsiniz.</p><div class="btns"><button class="btn plain" data-act="close">Vazgeç</button><button class="btn red" data-act="trrestok" data-id="${esc(tid)}">Evet, geri yükle</button></div>`);return}
     const keep=trAdd({kind:'state',data:snap(),why:'Geri yüklemeden önceki portföy'});if(!keep){closeM();toast('Depolama dolu: şu anki portföyün kopyası saklanamadı, işlem yapılmadı.');return}
-    trDel(tid);S=n;closeM();save(false);if(view.page==='home')render();else go('home');toast('Önceki portföy geri yüklendi.','trundo',keep)}}
+    trDel(tid);S=n;closeM();save(false);if(view.page==='home')render();else go('home');okToast('Önceki portföy geri yüklendi.','trundo',keep)}}
 
 /* --- Yıllık özet --- */
 function yearsList(){const ys=new Set([today().slice(0,4)]);S.funds.forEach(f=>{f.hist.forEach(h=>{if((h.type==='buy'||h.type==='sell')&&!h.undone)ys.add(h.date.slice(0,4))})});return [...ys].sort().reverse()}
@@ -1198,6 +1250,69 @@ function yearPage(){const yl=yearsList();if(!yl.includes(view.yr))view.yr=yl[0];
 function yearText(){const Y=view.yr,D=yearData(Y),inf=yearInfl(Y),L=[`Fon Portföyüm · ${Y} yıllık özet`,`Gerçekleşen kâr/zarar (stopaj sonrası): ${sgnR(D.tg)}`,`Stopaj öncesi kâr/zarar: ${sgnR(D.tg+D.tt)}`,`Kesilen stopaj: ${moneyR(D.tt)}`,`Satışların brüt tutarı: ${moneyR(D.tr)} (${D.ns} satış)`,`Yatırılan: ${moneyR(D.tb)} (${D.nb} alım)`];
   if(inf)L.push(`TÜFE (${inf.n===12?'yıllık':infLbl(inf)}): ${pc(inf.p)}`);L.push('','Fon bazında:');D.rows.forEach(r=>L.push(`${r.f.code}: gerçekleşen ${sgnR(r.gn)}, stopaj ${moneyR(r.t)}, alım ${moneyR(r.b)}${r.perf?', fiyat '+pc(r.perf.p):''}`));return L.join('\n')}
 
+/* 1.9.23 — Fon listesi sırası: tek dokunuşla Eklenme → Değer → Getiri (seçili dönemin yüzdesi). Yalnız görünüm; S.funds sırası (renkler) değişmez */
+const FSK='fon-sira',FS={add:'Eklenme',val:'Değer',ret:'Getiri'};try{const x=localStorage.getItem(FSK);if(FS[x])view.fsort=x}catch(e){}
+function fundsSorted(){const a=[...S.funds],m=view.fsort;if(m==='val')a.sort((x,y)=>V(y)-V(x));if(m==='ret'){const r=new Map(a.map(f=>[f,ret(f,view.period).p]));a.sort((x,y)=>(Q(y)>0)-(Q(x)>0)||r.get(y)-r.get(x))}return a}
+const fsortBtn=()=>S.funds.length<2?'':`<button class="sortb" data-act="fsort" aria-label="Sıralama: ${FS[view.fsort]}. Değiştirmek için dokunun."><span class="st">${FS[view.fsort]}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${view.fsort==='add'?'<path d="M4 7h16M4 12h16M4 17h16"/>':'<path d="M12 4v16M5.5 13.5 12 20l6.5-6.5"/>'}</svg></button>`;
+function toggleFundSort(){const k=Object.keys(FS),rows=()=>[...document.querySelectorAll('#fl>.row')],first=new Map(rows().map(r=>[r.dataset.id,r.getBoundingClientRect().top]));
+  view.fsort=k[(k.indexOf(view.fsort)+1)%k.length];try{localStorage.setItem(FSK,view.fsort)}catch(e){}render();
+  if(!RM())rows().forEach(r=>{const d=first.get(r.dataset.id)-r.getBoundingClientRect().top;if(d&&r.animate)r.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:480,easing:'cubic-bezier(.32,.72,0,1)'})})}
+
+/* 1.9.23 — Nakit planı: istenen net tutar için hangi fondan kaç adet satılırsa toplam stopaj en az olur?
+   Her fonun (net → stopaj) eğrisi FIFO sepetlerinden parça parça doğrusal çıkarılır; fonlar arası paylaşım 1000 adımlı dinamik
+   programlamayla bulunur, sonra tam adede yuvarlanıp fazlası kırpılır. Fon başına küçük bir ceza (tutarın on binde 1'i): kuruş için fazladan fon satılmasın. */
+function sellPts(f){const rt=rtOf(f),p=f.price,G=new Map(),P=[{n:0,t:0}];let q=0;
+  sorted(f).forEach(l=>{const k=rateIn(rt,l.date),m=p-l.cost,add=x=>{G.set(k,(G.get(k)||0)+x*m);q+=x;let t=0;G.forEach((g,r)=>{if(g>0)t+=g*r});P.push({n:q*p-t,t})},x0=m?-(G.get(k)||0)/m:0;
+    if(x0>1e-9&&x0<l.qty-1e-9){add(x0);add(l.qty-x0)}else add(l.qty)});return P}
+function planCalc(T){
+  const F=S.funds.filter(f=>Q(f)>1e-9&&f.price>0).map(f=>{const L=sorted(f),q=Q(f),rt=rtOf(f);return{f,q,P:sellPts(f),n:0,sim:n=>n>0?fifo(L,Math.min(n,q),f.price,rt):{net:0,tax:0,rev:0,pr:0}}});
+  const tot=F.reduce((a,x)=>a+x.sim(x.q).net,0);if(!F.length||T>tot+.005)return{short:tot};
+  // neti en az v olan en küçük tam adet (fonda kesirli adet varsa en çok eldeki kadar)
+  const least=(x,v)=>{if(v<=1e-7)return 0;let lo=1,hi=Math.ceil(x.q);if(x.sim(hi).net<v)return x.q;while(lo<hi){const m=Math.floor((lo+hi)/2);x.sim(m).net>=v?hi=m:lo=m+1}return Math.min(lo,x.q)};
+  const K=1000,st=T/K,pen=T*1e-4,ch=[];let best=new Float64Array(K+1).fill(Infinity);best[0]=0;
+  F.forEach(x=>{const P=x.P,N=P[P.length-1].n,km=Math.min(K,Math.ceil(N/st)),cost=new Float64Array(km+1);
+    for(let k=1,i=1;k<=km;k++){const n=Math.min(N,k*st);while(i<P.length-1&&P[i].n<n)i++;const a=P[i-1],b=P[i];cost[k]=(b.n>a.n?a.t+(b.t-a.t)*(n-a.n)/(b.n-a.n):b.t)+pen}
+    const nb=new Float64Array(K+1).fill(Infinity),c=new Int16Array(K+1);
+    for(let k=0;k<=K;k++)if(best[k]<Infinity)for(let j=0;j<=km&&k+j<=K;j++){const v=best[k]+cost[j];if(v<nb[k+j]){nb[k+j]=v;c[k+j]=j}}best=nb;ch.push(c)});
+  for(let i=F.length-1,k=K;i>=0;i--){const j=ch[i][k];F[i].n=j?least(F[i],Math.min(F[i].P[F[i].P.length-1].n,j*st)):0;k-=j}
+  const others=x=>F.reduce((a,y)=>a+(y===x?0:y.sim(y.n).net),0);
+  for(const x of [...F].sort((a,b)=>(b.n>0)-(a.n>0))){if(others(x)+x.sim(x.n).net>=T-1e-7)break;x.n=least(x,T-others(x))}
+  [...F].filter(x=>x.n>0).sort((a,b)=>b.f.price-a.f.price).forEach(x=>{x.n=Math.min(x.n,least(x,T-others(x)))});
+  const items=F.filter(x=>x.n>0).map(x=>{const r=x.sim(x.n);return{f:x.f,q:x.n,net:r.net,tax:r.tax,rev:r.rev,done:false}}).sort((a,b)=>b.net-a.net);
+  // karşılaştırma: aynı tutar her fondan aynı oranda satılarak alınsaydı
+  let a=0,b=1;const pr=w=>F.reduce((o,x)=>{const r=x.sim(x.q*w);o.n+=r.net;o.t+=r.tax;return o},{n:0,t:0});for(let i=0;i<40;i++){const m=(a+b)/2;pr(m).n>=T?b=m:a=m}
+  return{items,net:items.reduce((s,x)=>s+x.net,0),tax:items.reduce((s,x)=>s+x.tax,0),even:pr(b).t}}
+let plan=null;
+function planModal(keep){if(!keep)plan=null;
+  modal(`<h3>Nakit planı</h3><p class="sub wl" style="margin:0 0 12px">Elinize geçmesini istediğiniz tutarı yazın; en az stopajla hangi fondan kaç adet satacağınızı hesaplar.</p>${fld('pl_v','Net tutar (₺)',keep&&plan?plan.txt:'')}<div id="pl_r"></div><p class="err" id="pl_e"></p>
+  <div class="btns"><button class="btn plain" data-act="close">Kapat</button><button class="btn pri" data-act="planok">Hesapla</button></div>`,!!keep);
+  $('#m').oninput=()=>{$('#pl_r').innerHTML='';$('#pl_e').textContent='';plan=null};if(keep&&plan)planDraw()}
+function planDraw(){const P=plan,old=P.items.filter(x=>staleDays(x.f)>0).map(x=>x.f.code);
+  $('#pl_r').innerHTML=`<div class="list plist">${P.items.map(x=>`<div class="row${x.done?' done':''}">${av(x.f)}<div class="l"><b>${esc(x.f.code)}</b><div class="sub">${qn(x.q)} adet</div><div class="sub">Stopaj ${money(x.tax)}</div></div><div class="r"><b>${money(x.net)}</b></div>${x.done?'<span class="tag">Satıldı</span>':`<button class="rowbtn" data-act="plansell" data-id="${esc(x.f.code)}">Sat</button>`}</div>`).join('')}</div>
+  <div class="pv" style="margin-top:12px"><div><span>Toplam stopaj</span><b class="dn">−${money(P.tax)}</b></div>${P.even-P.tax>1?`<div><span>Her fondan eşit oranda satılsa</span><b>−${money(P.even)}</b></div>`:''}<div class="tot"><span>Net ele geçecek</span><b>${money(P.net)}</b></div></div>
+  <p class="hint" style="margin:10px 2px 0">Son girdiğiniz fiyatlara göre tahmindir.${old.length?` Fiyatı güncel olmayan: ${old.map(esc).join(', ')}.`:''} “Sat” satış ekranını bu adetle açar, siz onaylamadan satış yazılmaz.</p>`}
+function planOk(){const T=pnM(g('pl_v')),e=$('#pl_e');$('#pl_r').innerHTML='';plan=null;if(!(T>0)){e.textContent='Geçerli bir tutar girin.';return}
+  const r=planCalc(T);if(r.short!=null){e.textContent=r.short>0?`Bu tutar portföyünüzü aşıyor; hepsi satılsa net ${money(r.short)} ele geçer.`:'Portföyünüzde satılabilecek pay yok.';return}
+  e.textContent='';plan={...r,txt:g('pl_v'),cur:null};if(document.activeElement)document.activeElement.blur();planDraw()}
+
+/* 1.9.23 — Stopaj oranı değişikliği (Ayarlar › Stopaj): yeni oran yalnız verilen tarihten itibaren alınan paylara uygulanır */
+function taxChanges(){const m=new Map(),add=(x,c)=>{const k=x.d+'|'+x.r;if(!m.has(k))m.set(k,{...x,k,codes:[],gen:false});const o=m.get(k);c?o.codes.push(c):o.gen=true};(S.rates||[]).forEach(x=>add(x));S.funds.forEach(f=>(f.rates||[]).forEach(x=>add(x,f.code)));return[...m.values()].sort((a,b)=>a.d<b.d?1:-1)}
+const taxSub=()=>{const n=(S.rates||[]).find(x=>x.d>today());return `Genel oran ${rateTxt(genTax())}${n?` · ${dTR(n.d)} tarihinden itibaren ${rateTxt(n.r)}`:' · değişirse buradan girin'}`};
+function taxModal(){const G=genTax(),C=taxChanges();
+  modal(`<h3>Stopaj oranı değişikliği</h3><p class="sub wl" style="margin:0 0 12px">Oran değişirse yeni oranı ve başladığı tarihi girin. O tarihten önce aldığınız paylar eski oranla kalır, sonra aldıklarınıza yeni oran uygulanır.</p>
+  <div class="two">${fld('x_r','Yeni oran (%)')}<div class="f"><div class="lh"><label for="x_s">Başlangıç tarihi</label></div><input id="x_s" type="date" value="${today()}"></div></div>
+  <div class="lbl" style="margin:4px 4px 6px">Hangi fonlara?</div><div class="list" style="background:var(--field)">${S.funds.map((f,i)=>`<label class="ck">${av(f,'sm')}<div class="l"><b>${esc(f.code)}</b><div class="sub">Şu an ${rateTxt(taxNow(f))}</div></div><input type="checkbox" class="xf" data-i="${i}"${Math.abs(taxNow(f)-G)<1e-9?' checked':''}></label>`).join('')}<label class="ck"><div class="l"><b>Sonradan eklenecek fonlar</b><div class="sub">Şu an ${rateTxt(G)}</div></div><input type="checkbox" id="x_g" checked></label></div>
+  <p class="err" id="x_te"></p><div class="btns"><button class="btn plain" data-act="close">Vazgeç</button><button class="btn pri" data-act="taxok">Kaydet</button></div>
+  ${C.length?`<div class="lbl" style="margin:20px 4px 6px">Girilen değişiklikler</div><div class="list" style="background:var(--field)">${C.map(c=>`<div class="row"><div class="l"><b>${dTR(c.d)} · ${rateTxt(c.r)}</b><div class="sub wl">${[...c.codes.map(esc),...(c.gen?['yeni fonlar']:[])].join(', ')}</div></div><button class="rowbtn del" data-act="taxdel" data-id="${esc(c.k)}">Sil</button></div>`).join('')}</div>`:''}`,true);
+  $('#m').oninput=()=>{$('#x_te').textContent=''}}
+function taxOk(){const x=pn(g('x_r')),d=g('x_s'),e=$('#x_te');if(!(x>=0&&x<100)){e.textContent='Stopaj oranı 0 ile 100 arasında olmalı.';return}if(!isDate(d)){e.textContent='Geçerli bir tarih seçin.';return}
+  const r=+(x/100).toFixed(6),F=[...document.querySelectorAll('#m .xf')].filter(c=>c.checked).map(c=>S.funds[+c.dataset.i]).filter(Boolean),gen=$('#x_g').checked;
+  if(!F.length&&!gen){e.textContent='En az bir seçenek işaretleyin.';return}
+  F.forEach(f=>{f.rates=addRate(f.rates,d,r);f.taxSet=true});if(gen)S.rates=addRate(S.rates,d,r);closeM();save();okToast(`Stopaj ${dTR(d)} tarihinden itibaren ${rateTxt(r)}.`)}
+const taxKey=k=>{const[d,r]=String(k).split('|');return{d,r:+r}};
+function taxDelOk(k){const c=taxKey(k),cut=o=>{const a=(o.rates||[]).filter(x=>!(x.d===c.d&&x.r===c.r));if(a.length)o.rates=a;else delete o.rates};S.funds.forEach(cut);cut(S);closeM();save();okToast('Oran değişikliği silindi.')}
+let pendTax=null;
+
 function home(){
   let v=0,val=0,base=0,rl=0;S.funds.forEach(f=>{const r=ret(f,view.period);v+=r.v;base+=r.b;val+=V(f);rl+=R(f)});
   const p=base>0?v/base*100:0,rlb=refLbl(view.period),L={daily:'bugün',weekly:'bu hafta',total:'toplam'}[view.period];
@@ -1210,19 +1325,19 @@ function home(){
   ${stale.length?`<div class="warn glass stale" data-k="stale"><div class="l"><b>${stale.length===1?esc(stale[0].code)+' fiyatı güncel değil':stale.length+' fonun fiyatı güncel değil'}</b><div class="sub" style="white-space:normal">${stale.map(f=>esc(f.code)+': '+staleDays(f)+' gündür güncellenmedi').join(' · ')}</div></div><button class="rowbtn" data-act="bulk">Güncelle</button></div>`:''}
   ${portChart()}
   ${held.length>1?`<section class="alloc glass"><div class="abar">${held.map(f=>`<i data-bk="a-${esc(f.code)}" data-bw="${(V(f)/val*100).toFixed(2)}" style="--c:${col(f.code)};width:0"></i>`).join('')}</div><div class="legend">${held.map(f=>`<span style="--c:${col(f.code)}">${esc(f.code)} %${(V(f)/val*100).toFixed(1).replace('.',',')}</span>`).join('')}</div></section>`:''}
-  <div class="sech"><h2>Fonlarım</h2>${S.funds.length?`<button class="lnk" data-act="bulk">Fiyatları güncelle</button>`:`<span>0 fon</span>`}</div>
-  <div class="list glass">${S.funds.map(f=>{const r=ret(f,view.period);const k='r-'+f.code,sd=staleDays(f);return `<button class="row" data-k="f-${esc(f.code)}" data-act="open" data-id="${esc(f.code)}">${av(f)}<div class="l"><b>${esc(f.code)}</b>${sd?`<span class="stl">${sd} gündür güncellenmedi</span>`:''}<div class="sub">${esc(f.name)}</div></div><div class="r"><b>${T(k+'-val',V(f),'money')}</b><div class="d ${r.v>=0?'up':'dn'}">${T(k+'-p',r.p,'pc')} · ${T(k+'-v',r.v,'sgn')}</div></div></button>`}).join('')||'<div class="empty">Henüz fon yok. Sağ üstteki + ile ilk fonunuzu ekleyin.</div>'}</div>`}
+  <div class="sech flh"><h2>Fonlarım</h2>${fsortBtn()}${S.funds.length?`<button class="lnk" data-act="bulk">Fiyatları güncelle</button>`:`<span>0 fon</span>`}</div>
+  <div class="list glass" id="fl">${fundsSorted().map(f=>{const r=ret(f,view.period);const k='r-'+f.code,sd=staleDays(f);return `<button class="row" data-k="f-${esc(f.code)}" data-act="open" data-id="${esc(f.code)}">${av(f)}<div class="l"><b>${esc(f.code)}</b>${sd?`<span class="stl">${sd} gün önce</span>`:''}<div class="sub">${esc(f.name)}</div></div><div class="r"><b>${T(k+'-val',V(f),'money')}</b><div class="d ${r.v>=0?'up':'dn'}">${T(k+'-p',r.p,'pc')} · ${T(k+'-v',r.v,'sgn')}</div></div></button>`}).join('')||'<div class="empty">Henüz fon yok. Sağ üstteki + ile ilk fonunuzu ekleyin.</div>'}</div>`}
 
 function detail(){
   const f=cur();if(!f){view.page='home';return home()}const t=view.tab,r=ret(f,'total'),rl=R(f);
   let body='';
-  if(t==='lots'){const L=sorted(f);body=`<div class="list glass"><div class="row"><div class="l sub">Ortalama maliyet</div><b>${num(A(f),6)} ₺</b></div>${Math.abs(rl)>.005?`<div class="row"><div class="l sub">Gerçekleşen kâr/zarar (stopaj sonrası)</div><b class="${rl>=0?'up':'dn'}">${sgn(rl)}</b></div>`:''}${(()=>{const x=realOf([f]);return x?`<div class="row"><div class="l sub">Enflasyona göre (reel) getiri${x.miss?' *':''}</div><b class="${x.real>=0?'up':'dn'}">${pc(x.real)}</b></div>`:''})()}${L.map(l=>{const pr=(f.price-l.cost)*l.qty,pp=l.cost>0?(f.price/l.cost-1)*100:0,lk=f.hist.some(h=>h.type==='buy'&&!h.undone&&lotOf(f,h)===l&&!txCan(f,h).ok);return `<div class="row" data-k="l-${esc(l.id)}"><div class="l"><b>${dTR(l.date)}</b><div class="sub">${qn(l.qty)} adet · ${num(l.cost,6)} ₺</div></div><div class="r"><b>${money(l.qty*f.price)}</b><div class="d ${pr>=0?'up':'dn'}">${pc(pp)} · ${sgn(pr)}</div></div><button class="rowbtn del${lk?' dim':''}" data-act="dellot" data-id="${esc(l.id)}" aria-label="Sepeti sil">Sil</button></div>`}).join('')||'<div class="empty">Bu fonda aktif sepet yok. “Alım ekle” ile başlayın.</div>'}</div>`}
+  if(t==='lots'){const L=sorted(f),mr=lotRates(f).length>1;body=`<div class="list glass"><div class="row"><div class="l sub">Ortalama maliyet</div><b>${num(A(f),6)} ₺</b></div>${Math.abs(rl)>.005?`<div class="row"><div class="l sub">Gerçekleşen kâr/zarar (stopaj sonrası)</div><b class="${rl>=0?'up':'dn'}">${sgn(rl)}</b></div>`:''}${(()=>{const x=realOf([f]);return x?`<div class="row"><div class="l sub">Enflasyona göre (reel) getiri${x.miss?' *':''}</div><b class="${x.real>=0?'up':'dn'}">${pc(x.real)}</b></div>`:''})()}${L.map(l=>{const pr=(f.price-l.cost)*l.qty,pp=l.cost>0?(f.price/l.cost-1)*100:0,lk=f.hist.some(h=>h.type==='buy'&&!h.undone&&lotOf(f,h)===l&&!txCan(f,h).ok);return `<div class="row" data-k="l-${esc(l.id)}"><div class="l"><b>${dTR(l.date)}</b><div class="sub wl">${qn(l.qty)} adet</div><div class="sub wl">${num(l.cost,6)} ₺${mr?` · %${num(rateIn(rtOf(f),l.date)*100,2)}`:''}</div></div><div class="r"><b>${money(l.qty*f.price)}</b><div class="d ${pr>=0?'up':'dn'}">${pc(pp)} · ${sgn(pr)}</div></div><button class="rowbtn del${lk?' dim':''}" data-act="dellot" data-id="${esc(l.id)}" aria-label="Sepeti sil">Sil</button></div>`}).join('')||'<div class="empty">Bu fonda aktif sepet yok. “Alım ekle” ile başlayın.</div>'}</div>`}
   if(t==='cash')body=`<div class="glass card pad"><label class="lbl" for="c_v">Elime geçmesini istediğim net tutar (₺)</label><div class="two" style="grid-template-columns:1fr auto"><input id="c_v" class="inp" inputmode="decimal" placeholder="Örn: 10.000"><button class="btn pri" data-act="calc"><span>Hesapla</span></button></div><div id="cr"></div></div>`;
   if(t==='hist'){const first=f.hist.find(h=>!h.undone&&h.prev);const N={buy:'Alım',sell:'Satış',edit:'Düzenleme',delete:'Silme',restore:'Geri getirme'};body=`<div class="list glass">${f.hist.map(h=>`<div class="row" data-k="h-${esc(h.id)}${h.undone?'u':''}" style="${h.undone?'opacity:.5':''}"><div class="l"><span class="tag">${h.undone?'İptal edildi':N[h.type]||'İşlem'}</span> <span class="sub">${dTR(h.date)}</span><div class="sub" style="white-space:normal;margin-top:3px">${esc(dtl(h.detail))}</div></div><div class="r"><b class="${h.amount>=0?'up':'dn'}">${sgn(h.amount)}</b>${first&&first.id===h.id?`<div><button class="rowbtn" data-act="undo" style="margin-top:6px">Geri al</button></div>`:''}</div></div>`).join('')||'<div class="empty">Henüz işlem geçmişi yok.</div>'}</div>`}
   const last=f.log[f.log.length-1];
-  return `${dnav('Portföy','<button class="cap glass" data-act="editfund"><span>Düzenle</span></button>')}
-  <section class="dhead">${av(f,'lg')}<h2>${esc(f.name)}</h2><div class="lbl">${esc(f.code)} · ${esc(f.type)} · Stopaj ${rateTxt(f.tax)} · ${qn(Q(f))} adet</div><div class="big md">${T('d-'+f.code+'-val',V(f),'big')}</div>${chipH(r,'toplam','d-'+f.code)}</section>
-  <div class="stats glass">${[['daily','Günlük'],['weekly','Haftalık'],['total','Toplam']].map(([k0,n])=>{const x=ret(f,k0);const k='s-'+f.code+'-'+k0;return `<div><div class="lbl">${n}</div><b class="${x.v>=0?'up':'dn'}">${T(k+'-v',x.v,'sgn')}</b><div class="d ${x.v>=0?'up':'dn'}">${T(k+'-p',x.p,'pc')}</div></div>`}).join('')}</div>
+  return `${dnav(backLbl(),'<button class="cap glass" data-act="editfund"><span>Düzenle</span></button>')}
+  <section class="dhead">${av(f,'lg')}<h2>${esc(f.name)}</h2><div class="lbl">${esc(f.code)} · ${esc(f.type)} · Stopaj ${ratesTxt(lotRates(f))} · ${qn(Q(f))} adet</div><div class="big md">${T('d-'+f.code+'-val',V(f),'big')}</div>${chipH(r,'toplam','d-'+f.code)}</section>
+  <div class="stats glass">${[['daily','Günlük'],['weekly','Haftalık'],['total','Toplam']].map(([k0,n])=>{const x=ret(f,k0);const k='s-'+f.code+'-'+k0;return `<div><div class="lbl">${n}</div><b class="${x.v>=0?'up':'dn'}${(w=>w>13?' fs2':w>10?' fs1':'')(sgn(x.v).length)}">${T(k+'-v',x.v,'sgn')}</b><div class="d ${x.v>=0?'up':'dn'}">${T(k+'-p',x.p,'pc')}</div></div>`}).join('')}</div>
   <div class="list glass"><div class="row"><div class="l"><div class="lbl">Birim fiyat${last?' · '+dTR(last.d):''}</div><b>${num(f.price,6)} ₺</b>${staleDays(f)?`<div class="d dn">${staleDays(f)} gündür güncellenmedi</div>`:''}</div><button class="rowbtn" data-act="price">Fiyatı güncelle</button></div></div>
   ${fundChart(f)}
   <div class="acts"><button class="btn pri" data-act="buy"><span>Alım ekle</span></button><button class="btn glass${Q(f)>1e-9?'':' dim'}" data-act="sell"><span>Satış</span></button></div>
@@ -1237,15 +1352,15 @@ function inflH(){const t=tufeIx(),hasLots=S.funds.some(f=>f.lots.length);if(!has
   <div class="sub" style="white-space:normal">${x.real>=0?'Portföyünüz alım tarihlerinden bu yana enflasyonun üzerinde getiri sağladı.':'Portföyünüz alım tarihlerinden bu yana enflasyonun gerisinde kaldı.'} Paranızın alım gücünü koruması için bugünkü değerin en az <b>${money(x.ci)}</b> olması gerekirdi; şu an <b>${money(x.v)}</b>.</div>
   <div class="hint" style="margin:0">Her sepet kendi alış ayından ${ayAd(t.last)} ayına kadarki TÜFE ile karşılaştırılır. Satılmış sepetler dahil değildir.${x.miss?' * 2005 öncesi alımlar hesaba katılmadı.':''}</div></section>`}
 function overview(){
-  let tot=0,net=0,tax=0,cst=0;S.funds.forEach(x=>{const r=fifo(sorted(x),Q(x),x.price,x.tax);tot+=V(x);net+=r.net;tax+=r.tax;cst+=C(x)});
+  let tot=0,net=0,tax=0,cst=0;S.funds.forEach(x=>{const r=fifo(sorted(x),Q(x),x.price,rtOf(x));tot+=V(x);net+=r.net;tax+=r.tax;cst+=C(x)});
   return `${hdr('Özet')}
   <section class="hero glass"><div class="lbl" style="position:relative">Hepsi bugün satılsa ele geçecek</div><div class="big">${T('o-net',net,'big')}</div>
   <div class="pv" style="position:relative"><div><span>Toplam maliyet</span><b>${T('o-cst',cst,'money')}</b></div><div><span>Brüt değer</span><b>${T('o-tot',tot,'money')}</b></div><div><span>Tahmini stopaj</span><b class="dn">−${T('o-tax',tax,'money')}</b></div><div class="tot"><span>Net kâr/zarar</span><b class="${net-cst>=0?'up':'dn'}">${T('o-pl',net-cst,'sgn')}</b></div></div></section>
-  <div class="list glass"><button class="row" data-act="txpage"><span class="ico" style="--c:var(--ac)">${I.home}</span><div class="l"><b>İşlem geçmişi</b><div class="sub">Tüm alım ve satışlar · düzenle, sil</div></div>${I.chev}</button><button class="row" data-act="yrpage"><span class="ico" style="--c:#af52de">${I.pie}</span><div class="l"><b>Yıllık özet</b><div class="sub">Gerçekleşen kâr/zarar ve stopaj</div></div>${I.chev}</button></div>
+  <div class="list glass"><button class="row" data-act="txpage"><span class="ico" style="--c:var(--ac)">${I.home}</span><div class="l"><b>İşlem geçmişi</b><div class="sub">Tüm alım ve satışlar · düzenle, sil</div></div>${I.chev}</button><button class="row" data-act="yrpage"><span class="ico" style="--c:#af52de">${I.pie}</span><div class="l"><b>Yıllık özet</b><div class="sub">Gerçekleşen kâr/zarar ve stopaj</div></div>${I.chev}</button>${S.funds.some(f=>V(f)>0)?`<button class="row" data-act="plan"><span class="ico txt" style="--c:#34c759">₺</span><div class="l"><b>Nakit planı</b><div class="sub">En az stopajla nereden satmalı?</div></div>${I.chev}</button>`:''}</div>
   ${inflH()}
   ${heatH()}
   <div class="sech"><h2>Dağılım</h2><span>${S.funds.length} fon</span></div>
-  <div class="list glass">${S.funds.map(x=>{const w=tot>0?V(x)/tot*100:0,n=fifo(sorted(x),Q(x),x.price,x.tax).net;return `<button class="row" data-k="o-${esc(x.code)}" data-act="open" data-id="${esc(x.code)}">${av(x)}<div class="l"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.code)}</b><b>%${w.toFixed(1).replace('.',',')}</b></div><div class="pbar" style="margin:7px 0 5px"><i data-bk="p-${esc(x.code)}" data-bw="${Math.min(100,w).toFixed(2)}" style="--c:${col(x.code)};width:0"></i></div><div class="sub" style="display:flex;justify-content:space-between;gap:8px"><span>Brüt ${money(V(x))}</span><span>Net ${money(n)}</span></div></div></button>`}).join('')||'<div class="empty">Henüz fon yok.</div>'}</div>`}
+  <div class="list glass">${S.funds.map(x=>{const w=tot>0?V(x)/tot*100:0,n=fifo(sorted(x),Q(x),x.price,rtOf(x)).net;return `<button class="row" data-k="o-${esc(x.code)}" data-act="open" data-id="${esc(x.code)}">${av(x)}<div class="l"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.code)}</b><b>%${w.toFixed(1).replace('.',',')}</b></div><div class="pbar" style="margin:7px 0 5px"><i data-bk="p-${esc(x.code)}" data-bw="${Math.min(100,w).toFixed(2)}" style="--c:${col(x.code)};width:0"></i></div><div class="sub" style="display:flex;justify-content:space-between;gap:8px"><span>Brüt ${money(V(x))}</span><span>Net ${money(n)}</span></div></div></button>`}).join('')||'<div class="empty">Henüz fon yok.</div>'}</div>`}
 
 /* --- 1.9.19: Son silinenler sayfası --- */
 function trashPage(){trSave();const T=trTxList(),F=TR.filter(x=>x.kind==='fund'),P=TR.filter(x=>x.kind==='price'),ST=TR.filter(x=>x.kind==='state');
@@ -1269,9 +1384,10 @@ function settings(){
   return `${hdr('Ayarlar')}
   <div class="grp"><div class="gl">Görünüm</div><div class="glass card pad"><div class="lbl">Tema</div>${segH('theme',[['system','Sistem'],['light','Açık'],['dark','Koyu']],themePref)}<div class="hint" style="margin:0">“Sistem”, cihazınızın açık/koyu ayarını izler. Seçiminiz bu cihazda saklanır.</div></div></div>
   <div class="grp"><div class="gl">Veri</div><div class="list glass"><div class="row"><div class="l"><b>Kayıt yeri</b><div class="sub">Bu iPhone’da, uygulamanın içinde</div></div><i class="dot ${saveOk?'on':''}"></i></div><div class="row"><div class="l"><b>Kalıcı depolama</b><div class="sub">${persisted?'Açık: iOS bu veriyi kendiliğinden silmez':'Standart'}</div></div></div><div class="row"><div class="l"><b>Son yedek</b></div><span class="sub">${lastBackup?new Date(lastBackup).toLocaleDateString('tr-TR'):'Hiç alınmadı'}</span></div><div class="row"><div class="l"><b>Fon sayısı</b></div><span class="sub">${S.funds.length}</span></div><div class="row"><div class="l"><b>Enflasyon verisi</b><div class="sub" style="white-space:normal">${TUFE&&TUFE.son?`TCMB · son açıklanan ay ${ayAd(TUFE.son)}`:'Henüz indirilmedi'} · her gün otomatik kontrol edilir</div></div></div></div></div>
+  <div class="grp"><div class="gl">Stopaj</div><div class="list glass"><button class="row" data-act="taxpage"><span class="ico txt" style="--c:#34c759">%</span><div class="l"><b>Stopaj oranı</b><div class="sub wl">${taxSub()}</div></div>${I.chev}</button></div></div>
   <div class="grp"><div class="list glass"><button class="row" data-act="trashpage"><span class="ico" style="--c:#ff3b30">${I.trash}</span><div class="l"><b>Son silinenler</b><div class="sub">${(()=>{const n=TR.length+trTxList().length;return n?n+' öğe · geri getirilebilir':'Silinen her şeyi buradan geri getirin'})()}</div></div>${I.chev}</button></div></div>
   <div class="grp"><div class="gl">Yedek dosyası</div><div class="glass card pad"><div class="fbtns"><button class="btn pri" data-act="exportfile"><span>Dışa aktar</span></button><button class="btn plain" data-act="importfile"><span>Dosyadan yükle</span></button></div><input type="file" id="b_f" class="hidefile" accept="application/json,.json,text/plain"><div class="hint" style="margin:0">“Dışa aktar” paylaşım menüsünü açar: “Dosyalar’a Kaydet” ile iCloud Drive’a kaydedin. Uygulamayı silerseniz veriler de silinir; yedek dosyası verilerinizi geri getirir.</div></div></div>
-  <div class="grp"><div class="gl">Yedek kodu</div><div class="glass card pad"><div class="f" style="margin:0"><div class="lh"><label for="b_j">Yedek kodu (JSON)</label><button type="button" class="lnk" data-act="bcopy">Kopyala</button></div><textarea id="b_j" rows="5" style="font-size:12px" class="${priv?'privta':''}">${esc(JSON.stringify(S))}</textarea></div><div class="hint" style="margin:0">Claude’daki eski sürümün Ayarlar sayfasından kopyaladığınız yedek kodunu buraya yapıştırıp geri yükleyebilirsiniz.</div><p class="err" id="b_e" style="margin:0;min-height:0"></p><button class="btn plain" data-act="brest"><span>Yapıştırılan yedeği geri yükle</span></button></div></div>
+  <div class="grp"><div class="gl">Yedek kodu</div><div class="glass card pad"><div class="f" style="margin:0"><div class="lh"><label for="b_j">Yedek kodu (JSON)</label><button type="button" class="lnk" data-act="bcopy">Kopyala</button></div><textarea id="b_j" rows="5" style="font-size:12px" class="${priv?'privta':''}">${esc(ser())}</textarea></div><div class="hint" style="margin:0">Claude’daki eski sürümün Ayarlar sayfasından kopyaladığınız yedek kodunu buraya yapıştırıp geri yükleyebilirsiniz.</div><p class="err" id="b_e" style="margin:0;min-height:0"></p><button class="btn plain" data-act="brest"><span>Yapıştırılan yedeği geri yükle</span></button></div></div>
   <div class="hint" style="text-align:center;margin:4px 0 0">Fon Portföyüm · sürüm ${APPV}</div>`}
 
 /* ===== Hareket motoru ===== */
@@ -1290,10 +1406,11 @@ function flyAvatar(code,from){const t=avFor(code);if(!t||!from||RM()||!t.animate
   const to=t.getBoundingClientRect();if(!to.width)return;const dx=from.left-to.left,dy=from.top-to.top,k=from.width/to.width;
   t.animate([{transform:`translate(${dx}px,${dy}px) scale(${k})`},{transform:'none'}],{duration:560,easing:'cubic-bezier(.32,.72,0,1)'});t.style.transformOrigin='0 0'}
 // Sayfa değiştir: eski sayfa kısa sürede çekilir, yenisi yönüne göre yaylanarak gelir
-function go(page,patch={}){
+function go(page,patch={},back=false){
   const from=navTo||view.page;
   if(page===from&&!PARENT[page]){scrollTo({top:0,behavior:RM()?'auto':'smooth'});return}
-  const kind=PARENT[page]?'push':PARENT[from]?'pop':(TABS.indexOf(page)>TABS.indexOf(from)?'tab-fwd':'tab-bwd');
+  if(!back&&PARENT[page]&&page!==from)view.src[page]=from;
+  const kind=back?'pop':PARENT[page]?'push':PARENT[from]?'pop':(TABS.indexOf(page)>TABS.indexOf(from)?'tab-fwd':'tab-bwd');
   const code=patch.code||view.code,src=(page==='detail'||from==='detail')&&(kind==='push'||kind==='pop')?avFor(code):null,fromRect=src?src.getBoundingClientRect():null;
   if(!navTo)scrollMem[view.page]=curY();
   navTo=page;clearTimeout(navTimer);
@@ -1346,15 +1463,18 @@ function afterRender(){
   document.querySelectorAll('#app [data-tw]').forEach(el=>{const k=el.dataset.tw,v=+el.dataset.v,o=TW[k];TW[k]=v;if(o!==undefined&&Math.abs(o-v)>1e-9&&!rm)tween(el,o,v,el.dataset.f)});}
 function render(){
   const pg=view.page,app=$('#app'),same=pg===lastPage;
+  /* 1.9.23: aynı sayfa yeniden çizilirken (uygulamaya dönünce, tema değişince) yazılan tutar, yapıştırılan yedek kodu ve fon seçicinin kaydırması korunur */
+  const kc=same&&$('#c_v'),kv=kc?kc.value:'',kr=!!(kc&&$('#cr').firstChild),kb=same&&$('#b_j'),kj=kb&&kb.value!==kb.defaultValue?kb.value:null,ks=same?[...app.querySelectorAll('.chips')].map(c=>c.scrollLeft):[];
   const prevK=same?new Set([...app.querySelectorAll('[data-k]')].map(e=>e.dataset.k)):null;
   if(!same)lastPage=pg;
   app.classList.remove('pg-fwd','pg-back','pg-fade','en-push','en-pop','en-tab-fwd','en-tab-bwd');if((pageAnim||enterMode)&&!RM()){app.classList.add('moving');clearTimeout(mvT);mvT=setTimeout(()=>app.classList.remove('moving'),640)}if(pageAnim&&!RM()){void app.offsetWidth;app.classList.add(pageAnim)}pageAnim='';
   app.classList.toggle('enter',enterMode&&!RM());enterMode=false;
   app.innerHTML=pg==='detail'?detail():pg==='tx'?txPage():pg==='year'?yearPage():pg==='overview'?overview():pg==='settings'?settings():pg==='trash'?trashPage():home();
   tabAnim='';
+  if(kv&&$('#c_v')){$('#c_v').value=kv;if(kr)act('calc')}if(kj!=null&&$('#b_j'))$('#b_j').value=kj;app.querySelectorAll('.chips').forEach((c,i)=>{if(ks[i])c.scrollLeft=ks[i]});
   if(prevK)app.querySelectorAll('[data-k]').forEach(e=>{if(!prevK.has(e.dataset.k))e.classList.add('row-new')});
   [...app.children].forEach((c,i)=>c.style.setProperty('--i',i));app.querySelectorAll('.list').forEach(l=>[...l.children].forEach((r,i)=>r.style.setProperty('--i',i)));
-  const tab=PARENT[pg]||pg;
+  const tab=rootOf(pg);
   const nav=$('#nav');
   if(!nav.querySelector(':scope>button'))nav.innerHTML='<i class="thumb" aria-hidden="true"></i>'+[['home','Portföy',I.home],['overview','Özet',I.pie],['settings','Ayarlar',I.gear]].map(([k,n,ic])=>`<button data-act="nav" data-id="${k}" aria-label="${n}">${ic}<span>${n}</span></button>`).join('');
   nav.querySelectorAll(':scope>button').forEach(b=>{const on=b.dataset.id===tab;if(on&&!b.classList.contains('on')&&nav.dataset.ready&&!RM()){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');clearTimeout(b._p);b._p=setTimeout(()=>b.classList.remove('pop'),600)}b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});nav.dataset.ready=1;
@@ -1378,29 +1498,40 @@ function openTx(kind,pre){
     const q=pn(g('t_q')),p=pn(g('t_p')),el=$('#t_pv');
     if(!(q>0&&p>0)){el.innerHTML='';return}
     if(q>av+1e-6){el.innerHTML=`<p class="err" style="margin:4px 0 0">${dTR(d)} tarihinde en çok ${qn(av)} adet satılabilir.</p>`;return}
-    const r=fifo(sortL(bd.ok),Math.min(q,av),p,f.tax);el.innerHTML=`<div class="pv"><div><span>Brüt tutar</span><b>${money(r.rev)}</b></div><div><span>FIFO kâr / zarar</span><b class="${r.pr>=0?'up':'dn'}">${sgn(r.pr)}</b></div><div><span>Stopaj (${rateTxt(f.tax)})</span><b class="dn">−${money(r.tax)}</b></div><div class="tot"><span>Net ele geçecek</span><b>${money(r.net)}</b></div></div>`};
+    const r=fifo(sortL(bd.ok),Math.min(q,av),p,rtOf(f));el.innerHTML=`<div class="pv"><div><span>Brüt tutar</span><b>${money(r.rev)}</b></div><div><span>FIFO kâr / zarar</span><b class="${r.pr>=0?'up':'dn'}">${sgn(r.pr)}</b></div><div><span>Stopaj (${ratesTxt(r.rates)})</span><b class="dn">−${money(r.tax)}</b></div><div class="tot"><span>Net ele geçecek</span><b>${money(r.net)}</b></div></div>`};
   $('#m').oninput=e=>{const id=e.target.id,p=pn(g('t_p'));if(id==='t_a'){const a=pnM(g('t_a'));if(p>0&&a>0){const x=a/p;setv('t_q',Math.abs(x-Math.round(x))<.001?String(Math.round(x)):x.toFixed(3).replace('.',','))}else setv('t_q','')}
   if((id==='t_q'||id==='t_p')&&!sell){const q=pn(g('t_q'));if(p>0&&q>0)setv('t_a',(q*p).toFixed(2).replace('.',','))}upd()};
   $('#m')._upd=upd;if(pre)upd();
 }
-function priceModal(f){if(!f)return;const L=[...f.log].reverse().slice(0,10);
+/* 1.9.23: önce son 10 kayıt, "Daha eski" ile 50'şer açılır (önceden daha eski kayıt görülemiyor ve silinemiyordu) */
+let logN=10;
+const logRows=f=>{const L=[...f.log].reverse(),n=L.length;return L.slice(0,logN).map((e,i)=>{const pr=L[i+1];return `<div class="row"><div class="l"><b>${dTR(e.d)}</b>${pr?`<div class="d ${e.p>=pr.p?'up':'dn'}">${pc((e.p/pr.p-1)*100)}</div>`:''}</div><b>${num(e.p,6)} ₺</b>${n>1?`<button class="rowbtn del" data-act="dellog" data-id="${e.d}" aria-label="Fiyat kaydını sil">Sil</button>`:''}</div>`}).join('')+(n>logN?`<button class="row" data-act="logmore"><div class="l"><b style="color:var(--ac)">Daha eski kayıtlar</b></div><span class="sub">${n-logN} kayıt daha</span></button>`:'')};
+function priceModal(f,keep){if(!f)return;if(!keep)logN=10;
   modal(`<h3>Fiyat · ${esc(f.code)}</h3><div class="two"><div class="f"><div class="lh"><label for="p_d">Fiyat tarihi</label></div><input id="p_d" type="date" max="${today()}" value="${today()}"></div>${fld('p_v','Birim fiyat (₺)',dec(f.price))}</div>
   <p class="hint">Günlük getiri son iki fiyat günü arasındaki değişimdir; eksik günlerin fiyatını tarihiyle girebilirsiniz.</p><p class="err" id="p_e"></p>
   <div class="btns"><button class="btn plain" data-act="close">Vazgeç</button><button class="btn pri" data-act="priceok">Kaydet</button></div>
-  <div class="lbl" style="margin:20px 4px 6px">Fiyat geçmişi</div><div class="list" style="background:var(--field)">${L.map((e,i)=>{const pr=L[i+1];return `<div class="row"><div class="l"><b>${dTR(e.d)}</b>${pr?`<div class="d ${e.p>=pr.p?'up':'dn'}">${pc((e.p/pr.p-1)*100)}</div>`:''}</div><b>${num(e.p,6)} ₺</b>${f.log.length>1?`<button class="rowbtn del" data-act="dellog" data-id="${e.d}" aria-label="Fiyat kaydını sil">Sil</button>`:''}</div>`}).join('')}</div>`);
-  setTimeout(()=>{const i=$('#p_v');if(i){i.focus();i.select()}},60)}
+  <div class="lbl" style="margin:20px 4px 6px">Fiyat geçmişi</div><div class="list" id="p_l" style="background:var(--field)">${logRows(f)}</div>`);
+  if(!keep)setTimeout(()=>{const i=$('#p_v');if(i){i.focus();i.select()}},60)}
+/* 1.9.23 — Virgül unutulmuş olabilir: yazılan fiyat en yakın tarihli fiyattan çok farklıysa (%25 + gün başına %0,3) ilk dokunuşta uyarılır,
+   aynı değerle ikinci dokunuşta kaydedilir. noSame: fiyat düzeltirken o günün kendi (yanlış) kaydıyla kıyaslanmaz. */
+let sure='';
+function oddRef(f,d,p,noSame){let r=null;for(const e of f.log){if(noSame&&e.d===d)continue;if(e.d<=d)r=e;else{if(!r)r=e;break}}if(!r)return null;
+  const gap=Math.abs(Date.parse(d)-Date.parse(r.d))/864e5;return Math.abs(Math.log(p/r.p))>Math.log(1.25+gap*.003)?r:null}
+function oddStop(f,d,p,el,noSame){const r=oddRef(f,d,p,noSame),k=f.code+'|'+d+'|'+p;if(!r||sure===k){sure='';return false}sure=k;
+  el.textContent=`${dTR(r.d)} fiyatı ${num(r.p,6)} ₺, siz ${num(p,6)} ₺ yazdınız. Virgülü kontrol edin; doğruysa düğmeye bir kez daha dokunun.`;return true}
 function commit(f,type,date,detail,amount,lots,gain=0,extra={}){const h={id:uid(),type,date,detail,amount,gain,prev:f.lots,undone:false,...extra};f.hist.unshift(h);f.lots=lots;return h}
 function txOk(kind){
-  const f=cur();if(!f)return;const q=pn(g('t_q')),p=pn(g('t_p')),d=g('t_d')||today(),e=$('#t_e');
+  const f=cur();if(!f)return;const q=pn(g('t_q')),p=pn(g('t_p')),d=g('t_d')||today(),e=$('#t_e');let msg='';
   if(!(q>0&&p>0)){e.textContent='Geçerli bir adet ve birim fiyat girin.';return}
   if(!isDate(d)||d>today()){e.textContent='İleri tarihli işlem girilemez.';return}
-  if(kind==='buy'){const lid=uid(),cl=buyClash(f,{id:lid,date:d});if(cl){e.textContent=clashMsg(cl,true);return}
-    commit(f,'buy',d,buyTxt(q,p),q*p,[...f.lots,{id:lid,date:d,qty:q,cost:p}],0,{q,p,lot:lid});toast('Alım kaydedildi.')}
+  if(kind==='buy'){const lid=uid(),cl=buyClash(f,{id:lid,date:d});if(cl){e.textContent=clashMsg(cl,true);return}if(oddStop(f,d,p,e))return;
+    commit(f,'buy',d,buyTxt(q,p),q*p,[...f.lots,{id:lid,date:d,qty:q,cost:p}],0,{q,p,lot:lid});msg='Alım kaydedildi.'}
   else{const bd=byDate(f.lots,d),av=sumQ(bd.ok);if(q>Q(f)+1e-6){e.textContent=`Portföydeki toplam adetten (${qn(Q(f))}) fazla satamazsınız.`;return}
     if(q>av+1e-6){e.textContent=`${dTR(d)} tarihinde portföyde ${qn(av)} adet vardı; daha sonra alınan sepetler bu tarihte satılamaz.`;return}
-    const sq=Math.min(q,av),x=sellRun(bd.ok,sq,p,f.tax),cl=sellClash(f,d,x.used);if(cl){e.textContent=clashMsg(cl,false);return}
-    commit(f,'sell',d,sellTxt(sq,p,x.r),-x.r.net,[...x.lots,...bd.later],x.r.pr-x.r.tax,{q:sq,p,used:x.used,tax:x.r.tax,rev:x.r.rev});toast('Satış kaydedildi.')}
-  closeM();save()}
+    const sq=Math.min(q,av),x=sellRun(bd.ok,sq,p,rtOf(f)),cl=sellClash(f,d,x.used);if(cl){e.textContent=clashMsg(cl,false);return}if(oddStop(f,d,p,e))return;
+    commit(f,'sell',d,sellTxt(sq,p,x.r),-x.r.net,[...x.lots,...bd.later],x.r.pr-x.r.tax,{q:sq,p,used:x.used,tax:x.r.tax,rev:x.r.rev,...rsv(rtOf(f))});msg='Satış kaydedildi.'}
+  const pl=kind==='sell'&&plan&&plan.cur===f.code?plan.items.find(x=>x.f.code===f.code):null;closeM();save();okToast(msg);
+  if(pl){pl.done=true;if(plan.items.some(x=>!x.done))planModal(true)}}
 
 function act(a,id){
   const f=cur();
@@ -1410,21 +1541,24 @@ function act(a,id){
     case 'themetoggle':themeSwitch(isDark()?'light':'dark');break;
     case 'period':view.period=id;render();break;
     case 'open':go('detail',{code:id,tab:'lots'});break;
-    case 'back':go(PARENT[view.page]||'home');break;
+    case 'back':go(parentOf(view.page)||'home',{},true);break;
     case 'tab':{if(id===view.tab)break;const o=['lots','cash','hist'];tabAnim=o.indexOf(id)>o.indexOf(view.tab)?'tb-fwd':'tb-bwd';view.tab=id;render();break}
-    case 'close':closeM();break;
-    case 'buy':case 'sell':openTx(a);break;
+    case 'close':if(plan&&plan.cur){plan.cur=null;planModal(true)}else closeM();break;
+    case 'buy':case 'sell':plan=null;openTx(a);break;
     case 'buyok':case 'sellok':txOk(a.slice(0,-2));break;
     case 'all':{if(!f)break;const d=isDate(g('t_d'))?g('t_d'):today(),av=sumQ(byDate(f.lots,d).ok);setv('t_q',dec(+av.toFixed(6)));if($('#m')._upd)$('#m')._upd();break}
     case 'price':priceModal(f);break;
+    case 'pricekeep':priceModal(f,true);break;
+    case 'logmore':{const l=$('#p_l');if(f&&l){logN+=50;l.innerHTML=logRows(f)}break}
     case 'priceok':{if(!f)break;const p=pn(g('p_v')),d=g('p_d')||today();if(!(p>0)){$('#p_e').textContent='Geçerli bir fiyat girin.';return}if(!isDate(d)||d>today()){$('#p_e').textContent='İleri tarihli fiyat girilemez.';return}
+      if(oddStop(f,d,p,$('#p_e'),true))return;
       const prev=f.log.filter(e=>e.d<d).pop();f.log=sortLog([...f.log.filter(e=>e.d!==d),{d,p}]);f.price=f.log[f.log.length-1].p;if(!f.chk||d>f.chk)f.chk=d;closeM();save();
-      toast(prev&&Math.abs(prev.p-p)<1e-12?'Fiyat önceki fiyatla aynı; yeni fiyat günü sayılmadı.':'Fiyat kaydedildi.');break}
+      okToast(prev&&Math.abs(prev.p-p)<1e-12?'Fiyat önceki fiyatla aynı; yeni fiyat günü sayılmadı.':'Fiyat kaydedildi.');break}
     case 'dellog':{if(!f)break;const e=f.log.find(x=>x.d===id);if(!e||f.log.length<2)return;
-      modal(`<h3>Fiyat kaydı silinsin mi?</h3><p>${esc(f.code)} · ${dTR(e.d)} · ${num(e.p,6)} ₺</p><p class="sub" style="white-space:normal">Ayarlar › Son silinenler’den ${TR_DAYS} gün içinde geri getirebilirsiniz.</p><div class="btns"><button class="btn plain" data-act="price">Vazgeç</button><button class="btn red" data-act="dellogok" data-id="${esc(e.d)}">Evet, sil</button></div>`);break}
-    case 'dellogok':{if(!f)break;const e=f.log.find(x=>x.d===id);if(!e||f.log.length<2){priceModal(f);break}const nl=sortLog(f.log.filter(x=>x.d!==id)),lost=f.log.filter(x=>!nl.some(y=>y.d===x.d));
-      const tid=trAdd({kind:'price',code:f.code,d:e.d,p:e.p,lost});if(!tid){priceModal(f);toast('Depolama dolu: silinen kaydın kopyası saklanamadı, kayıt silinmedi.');break}
-      f.log=nl;f.price=f.log[f.log.length-1].p;save();priceModal(f);toast('Fiyat kaydı silindi.','trundo',tid);break}
+      modal(`<h3>Fiyat kaydı silinsin mi?</h3><p>${esc(f.code)} · ${dTR(e.d)} · ${num(e.p,6)} ₺</p><p class="sub" style="white-space:normal">Ayarlar › Son silinenler’den ${TR_DAYS} gün içinde geri getirebilirsiniz.</p><div class="btns"><button class="btn plain" data-act="pricekeep">Vazgeç</button><button class="btn red" data-act="dellogok" data-id="${esc(e.d)}">Evet, sil</button></div>`);break}
+    case 'dellogok':{if(!f)break;const e=f.log.find(x=>x.d===id);if(!e||f.log.length<2){priceModal(f,true);break}const nl=sortLog(f.log.filter(x=>x.d!==id)),lost=f.log.filter(x=>!nl.some(y=>y.d===x.d));
+      const tid=trAdd({kind:'price',code:f.code,d:e.d,p:e.p,lost});if(!tid){priceModal(f,true);toast('Depolama dolu: silinen kaydın kopyası saklanamadı, kayıt silinmedi.');break}
+      f.log=nl;f.price=f.log[f.log.length-1].p;save();priceModal(f,true);okToast('Fiyat kaydı silindi.','trundo',tid);break}
     case 'dellot':{if(!f)break;const l=f.lots.find(x=>String(x.id)===id);if(!l)return;
       const bh=f.hist.find(h=>h.type==='buy'&&!h.undone&&lotOf(f,h)===l);
       if(bh&&!txCan(f,bh).ok){modal(`<h3>Sepet silinemiyor</h3><p class="sub" style="white-space:normal">${esc(txCan(f,bh).why)}</p><div class="btns"><button class="btn plain" data-act="close">Tamam</button><button class="btn pri" data-act="txfund" data-id="${esc(f.code)}">İşlem geçmişi</button></div>`,true);break}
@@ -1435,10 +1569,10 @@ function act(a,id){
       collapse(el).then(()=>{if(!f.lots.includes(l))return;const bh=f.hist.find(h=>h.type==='buy'&&!h.undone&&lotOf(f,h)===l),ok=bh&&txCan(f,bh).ok;
         if(bh&&!ok)return;
         const dh=commit(f,'delete',today(),`${dTR(l.date)} tarihli ${num(l.qty)} adetlik sepet silindi.`,-l.qty*l.cost,f.lots.filter(x=>x!==l),0,ok?{ref:bh.id,old:keepOld(bh)}:{});if(ok)bh.undone=true;save();
-        toast('Sepet silindi.',ok?'trtx':'trlot',f.code+'|'+(ok?bh.id:dh.id))});break}
+        okToast('Sepet silindi.',ok?'trtx':'trlot',f.code+'|'+(ok?bh.id:dh.id))});break}
     case 'undo':{if(!f)break;const h=f.hist.find(x=>!x.undone&&x.prev);if(!h)break;const W={buy:'Bu alım iptal edilir ve sepeti portföyden çıkar.',sell:'Bu satış iptal edilir; satılan adetler portföye geri konur.',delete:'Silinen kayıt geri gelir.',edit:'Kayıt düzenlemeden önceki haline döner.',restore:'Geri getirilen kayıt yeniden kaldırılır.'};
       modal(`<h3>Son değişiklik geri alınsın mı?</h3><p>${esc(dtl(h.detail))}</p><p class="sub" style="white-space:normal">${W[h.type]||''}${h.type==='buy'||h.type==='sell'?' Ayarlar › Son silinenler’den geri getirebilirsiniz.':''}</p><div class="btns"><button class="btn plain" data-act="close">Vazgeç</button><button class="btn red" data-act="undook">Evet, geri al</button></div>`);break}
-    case 'undook':{const h=f&&undoLast(f);closeM();if(h){save();const r=h.type==='buy'||h.type==='sell'?h.id:h.type==='restore'&&h.ref!=null?h.ref:null;if(r!=null)toast('İşlem geri alındı.','trtx',f.code+'|'+r);else toast('İşlem geri alındı.')}break}
+    case 'undook':{const h=f&&undoLast(f);closeM();if(h){save();const r=h.type==='buy'||h.type==='sell'?h.id:h.type==='restore'&&h.ref!=null?h.ref:null;if(r!=null)okToast('İşlem geri alındı.','trtx',f.code+'|'+r);else okToast('İşlem geri alındı.')}break}
     case 'trashpage':go('trash');break;
     case 'trtx':trTx(id);break;
     case 'trlot':trLot(id);break;
@@ -1465,24 +1599,39 @@ function act(a,id){
     case 'yrcopy':{const t=yearText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Yıllık özet kopyalandı.')).catch(()=>toast('Kopyalanamadı.'));break}
     case 'calc':{if(!f)break;const T=pnM(g('c_v')),q=Q(f),el=$('#cr');if(!(T>0&&f.price>0)){el.innerHTML='<p class="err">Geçerli bir hedef tutar girin.</p>';return}
       if(q<=0){el.innerHTML='<p class="err">Bu fonda satılabilecek pay yok.</p>';return}
-      const L=sorted(f),sim=n=>fifo(L,Math.min(n,q),f.price,f.tax);let n,ex=false;
+      const L=sorted(f),sim=n=>fifo(L,Math.min(n,q),f.price,rtOf(f));let n,ex=false;
       {let lo=1,hi=Math.ceil(q);if(sim(hi).net<T){ex=true;n=hi}else{while(lo<hi){const mid=Math.floor((lo+hi)/2);sim(mid).net>=T?hi=mid:lo=mid+1}n=lo}}
       const nq=Math.min(n,q),r=sim(nq);
-      el.innerHTML=`<div class="pv"><div><span>Satılması gereken adet</span><b>${qn(nq,3)}</b></div><div><span>Brüt satış tutarı</span><b>${money(r.rev)}</b></div><div><span>Tahmini stopaj (${rateTxt(f.tax)})</span><b class="dn">−${money(r.tax)}</b></div><div class="tot"><span>Tahmini net</span><b>${money(r.net)}</b></div></div>${ex?`<p class="err">Hedef tutar portföyünüzü aşıyor; en fazla ${qn(q)} adet satılabilir.</p>`:`<button class="btn red" style="margin-top:10px;width:100%" data-act="sellpre" data-id="${dec(+nq.toFixed(6))}">Bu adetle satış ekranını aç</button>`}`;break}
-    case 'sellpre':openTx('sell',id);break;
-    case 'newfund':modal(`<h3>Yeni fon</h3><div class="f"><div class="lh"><label for="n_c">Fon kodu</label></div><input id="n_c" autocapitalize="characters" autocomplete="off" placeholder="Örn: TLY"></div>${txt('n_n','Fon adı')}<div class="two">${txt('n_t','Fon türü','Para Piyasası')}${fld('n_p','Birim fiyat (₺)')}</div>${fld('n_x','Stopaj oranı (%)','17,5')}<p class="hint">Varsayılan %17,5. Farklı oran uygulanan bir fonunuz varsa buradan değiştirebilirsiniz.</p><p class="err" id="n_e"></p><div class="btns"><button class="btn plain" data-act="close">Vazgeç</button><button class="btn pri" data-act="newok">Portföye ekle</button></div>`);break;
-    case 'newok':{const c=g('n_c').trim().toUpperCase(),n=g('n_n').trim(),p=pn(g('n_p')),x=pn(g('n_x'));if(!c||!n||!(p>0)){$('#n_e').textContent='Kod, ad ve geçerli bir fiyat girin.';return}if(/[\s|]/.test(c)||c.length>12){$('#n_e').textContent='Fon kodu boşluk ve | içeremez, en çok 12 karakter olabilir.';return}if(!(x>=0&&x<100)){$('#n_e').textContent='Stopaj oranı 0 ile 100 arasında olmalı.';return}if(S.funds.some(y=>y.code===c)){$('#n_e').textContent='Bu fon kodu zaten var.';return}S.funds.push({...mk(c,n,g('n_t').trim()||'Yatırım Fonu',p,x/100),taxSet:true});view.page='home';closeM();save();toast(c+' eklendi.');break}
-    case 'editfund':{if(!f)break;modal(`<h3>Fonu düzenle</h3>${txt('e_c','Fon kodu',f.code,'readonly')}${txt('e_n','Fon adı',f.name)}<div class="two">${txt('e_t','Fon türü',f.type)}${fld('e_x','Stopaj oranı (%)',num(f.tax*100,2))}</div><p class="hint">Stopaj oranı satış önizlemesini, nakit hesabını ve özeti etkiler. Geçmiş satış kayıtları değişmez.</p><p class="err" id="e_e"></p><div class="btns"><button class="btn red" data-act="delfund">Fonu sil</button><button class="btn plain" data-act="close">Vazgeç</button><button class="btn pri" data-act="editok">Kaydet</button></div>`);break}
-    case 'editok':{if(!f)break;const n=g('e_n').trim(),x=pn(g('e_x'));if(!n){$('#e_e').textContent='Fon adı boş olamaz.';return}if(!(x>=0&&x<100)){$('#e_e').textContent='Stopaj oranı 0 ile 100 arasında olmalı.';return}f.name=n;f.type=g('e_t').trim()||'Yatırım Fonu';f.tax=x/100;f.taxSet=true;closeM();save();toast('Fon bilgileri güncellendi.');break}
+      el.innerHTML=`<div class="pv"><div><span>Satılması gereken adet</span><b>${qn(nq,3)}</b></div><div><span>Brüt satış tutarı</span><b>${money(r.rev)}</b></div><div><span>Tahmini stopaj (${ratesTxt(r.rates)})</span><b class="dn">−${money(r.tax)}</b></div><div class="tot"><span>Tahmini net</span><b>${money(r.net)}</b></div></div>${ex?`<p class="err">Hedef tutar portföyünüzü aşıyor; en fazla ${qn(q)} adet satılabilir.</p>`:`<button class="btn red" style="margin-top:10px;width:100%" data-act="sellpre" data-id="${dec(+nq.toFixed(6))}">Bu adetle satış ekranını aç</button>`}`;break}
+    case 'sellpre':plan=null;openTx('sell',id);break;
+    case 'newfund':modal(`<h3>Yeni fon</h3><div class="f"><div class="lh"><label for="n_c">Fon kodu</label></div><input id="n_c" autocapitalize="characters" autocomplete="off" placeholder="Örn: TLY"></div>${txt('n_n','Fon adı')}<div class="two">${txt('n_t','Fon türü','Para Piyasası')}${fld('n_p','Birim fiyat (₺)')}</div>${fld('n_x','Stopaj oranı (%)',num(genTax()*100,2))}<p class="hint">Varsayılan ${rateTxt(genTax())}. Farklı oran uygulanan bir fonunuz varsa buradan değiştirebilirsiniz.</p><p class="err" id="n_e"></p><div class="btns"><button class="btn plain" data-act="close">Vazgeç</button><button class="btn pri" data-act="newok">Portföye ekle</button></div>`);break;
+    case 'newok':{const c=g('n_c').trim().toUpperCase(),n=g('n_n').trim(),p=pn(g('n_p')),x=pn(g('n_x'));if(!c||!n||!(p>0)){$('#n_e').textContent='Kod, ad ve geçerli bir fiyat girin.';return}if(/[\s|]/.test(c)||c.length>12){$('#n_e').textContent='Fon kodu boşluk ve | içeremez, en çok 12 karakter olabilir.';return}if(!(x>=0&&x<100)){$('#n_e').textContent='Stopaj oranı 0 ile 100 arasında olmalı.';return}if(S.funds.some(y=>y.code===c)){$('#n_e').textContent='Bu fon kodu zaten var.';return}const dt=Math.abs(x/100-genTax())<1e-9;S.funds.push({...mk(c,n,g('n_t').trim()||'Yatırım Fonu',p,dt?defTax():x/100),taxSet:true,...(dt&&S.rates?{rates:S.rates.map(r=>({...r}))}:{})});view.page='home';closeM();save();okToast(c+' eklendi.');break}
+    case 'editfund':{if(!f)break;modal(`<h3>Fonu düzenle</h3>${txt('e_c','Fon kodu',f.code,'readonly')}${txt('e_n','Fon adı',f.name)}<div class="two">${txt('e_t','Fon türü',f.type)}${fld('e_x','Stopaj oranı (%)',num(taxNow(f)*100,2))}</div><p class="hint">Stopaj oranı satış önizlemesini, nakit hesabını ve özeti etkiler. Geçmiş satış kayıtları değişmez.</p><p class="err" id="e_e"></p><div class="btns"><button class="btn red" data-act="delfund">Fonu sil</button><button class="btn plain" data-act="close">Vazgeç</button><button class="btn pri" data-act="editok">Kaydet</button></div>`);break}
+    case 'editok':{if(!f)break;const n=g('e_n').trim(),x=pn(g('e_x'));if(!n){$('#e_e').textContent='Fon adı boş olamaz.';return}if(!(x>=0&&x<100)){$('#e_e').textContent='Stopaj oranı 0 ile 100 arasında olmalı.';return}const t=g('e_t').trim()||'Yatırım Fonu',ch=num(x,2)!==num(taxNow(f)*100,2);
+      if(ch&&f.lots.length){pendTax={f,n,t,r:x/100};modal(`<h3>Yeni oran hangi paylara uygulansın?</h3><p>${esc(f.code)} · ${rateTxt(taxNow(f))} → ${rateTxt(x/100)}</p>
+        <div class="f"><div class="lh"><label for="e_d">Başlangıç tarihi</label></div><input id="e_d" type="date" value="${today()}"></div>
+        <p class="hint">“Yeni alımlar”: bu tarihten önce aldığınız paylar eski oranla kalır. “Tüm paylar”: oranı baştan yanlış girdiyseniz elinizdeki bütün paylarda düzeltir.</p><p class="err" id="e_e"></p>
+        <div class="btns"><button class="btn plain" data-act="taxall">Tüm paylar</button><button class="btn pri" data-act="taxfrom">Yeni alımlar</button></div><div class="btns solo"><button class="btn plain" data-act="close">Vazgeç</button></div>`,true);break}
+      f.name=n;f.type=t;if(ch){f.tax=x/100;delete f.rates}f.taxSet=true;closeM();save();okToast('Fon bilgileri güncellendi.');break}
+    case 'taxall':case 'taxfrom':{const p=pendTax;if(!p||p.f!==f)break;const d=g('e_d');if(a==='taxfrom'&&!isDate(d)){$('#e_e').textContent='Geçerli bir tarih seçin.';return}pendTax=null;
+      f.name=p.n;f.type=p.t;f.taxSet=true;if(a==='taxall'){f.tax=p.r;delete f.rates}else f.rates=addRate(f.rates,d,p.r);closeM();save();okToast('Fon bilgileri güncellendi.');break}
+    case 'taxpage':taxModal();break;
+    case 'taxok':taxOk();break;
+    case 'taxdel':{const c=taxKey(id);modal(`<h3>Oran değişikliği silinsin mi?</h3><p>${dTR(c.d)} tarihinden itibaren ${rateTxt(c.r)}</p><p class="sub wl">Bu tarihten sonra alınan paylar önceki oranla hesaplanır. Yapılmış satışlar değişmez.</p><div class="btns"><button class="btn plain" data-act="taxpage">Vazgeç</button><button class="btn red" data-act="taxdelok" data-id="${esc(id)}">Evet, sil</button></div>`);break}
+    case 'taxdelok':taxDelOk(id);break;
+    case 'fsort':toggleFundSort();break;
+    case 'plan':planModal();break;
+    case 'planok':planOk();break;
+    case 'plansell':{const x=plan&&plan.items.find(y=>y.f.code===id&&!y.done);if(!x)break;plan.cur=id;view.code=id;openTx('sell',dec(+x.q.toFixed(6)));break}
     case 'delfund':{if(!f)break;modal(`<h3>${esc(f.code)} silinsin mi?</h3><p>Fon, ${f.lots.length} sepeti, fiyat geçmişi ve tüm işlem geçmişiyle birlikte silinecek.</p><p class="sub" style="white-space:normal">Ayarlar › Son silinenler’den ${TR_DAYS} gün içinde geri getirebilirsiniz.</p><div class="btns"><button class="btn plain" data-act="close">Vazgeç</button><button class="btn red" data-act="delfundok">Evet, sil</button></div>`);break}
-    case 'delfundok':{if(!f)break;const c=f.code,tid=trAdd({kind:'fund',code:c,pos:S.funds.indexOf(f),data:JSON.parse(JSON.stringify(f))});
+    case 'delfundok':{if(!f)break;const c=f.code,tid=trAdd({kind:'fund',code:c,pos:S.funds.indexOf(f),data:JSON.parse(JSON.stringify(packF(f)))});
       if(!tid){closeM();toast('Depolama dolu: silinen fonun kopyası saklanamadı, fon silinmedi.');break}
-      S.funds=S.funds.filter(x=>x!==f);closeM();save(false);go('home');toast(c+' silindi.','trundo',tid);break}
+      S.funds=S.funds.filter(x=>x!==f);closeM();save(false);go('home');okToast(c+' silindi.','trundo',tid);break}
     case 'overview':go('overview');break;
     case 'backup':go('settings');break;
     case 'exportfile':exportFile();break;
     case 'importfile':{const i=$('#b_f');if(i){i.value='';i.click()}else go('settings');break}
-    case 'bcopy':{const t=JSON.stringify(S);setv('b_j',t);const be=$('#b_e');if(be)be.textContent='';(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{markBackup();toast('Yedek kodu kopyalandı.')}).catch(()=>{$('#b_j').select();let ok=false;try{ok=!!document.execCommand('copy')}catch(e){}if(ok){markBackup();toast('Yedek kodu kopyalandı.')}else toast('Kopyalanamadı, metni elle seçin.')});break}
+    case 'bcopy':{const t=ser();setv('b_j',t);const be=$('#b_e');if(be)be.textContent='';(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{markBackup();toast('Yedek kodu kopyalandı.')}).catch(()=>{$('#b_j').select();let ok=false;try{ok=!!document.execCommand('copy')}catch(e){}if(ok){markBackup();toast('Yedek kodu kopyalandı.')}else toast('Kopyalanamadı, metni elle seçin.')});break}
     case 'brest':{try{const o=JSON.parse(g('b_j'));let n;
       const oD=v=>{const m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(v).trim());return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:String(v)};
       if(Array.isArray(o)&&o.length)n=norm({funds:o.map(x=>({code:x.code,name:x.name,type:x.type||'Yatırım Fonu',price:+x.currentPrice||0,lots:(x.baskets||[]).map(b=>({id:b.id,date:oD(b.date),qty:+b.quantity,cost:+b.cost})),hist:(x.history||[]).map(h=>({id:h.id,type:h.type,date:oD(h.date),detail:h.details||'',amount:+h.amount||0,prev:null,undone:!!h.isUndone}))}))});
@@ -1491,10 +1640,10 @@ function act(a,id){
       pend=n;const lots=n.funds.reduce((a,x)=>a+x.lots.length,0);
       modal(`<h3>Yedek geri yüklensin mi?</h3><p>Yedekte ${n.funds.length} fon ve ${lots} sepet var: ${n.funds.map(x=>esc(x.code)).join(', ')}.</p><p class="sub" style="white-space:normal">Şu anki portföyünüzün yerine geçecek. Şu anki portföy Ayarlar › Son silinenler’e taşınır; ${TR_DAYS} gün içinde geri dönebilirsiniz.</p><div class="btns"><button class="btn plain" data-act="close">Vazgeç</button><button class="btn red" data-act="brestok">Evet, değiştir</button></div>`)}catch(e){$('#b_e').textContent='Yedek kodu okunamadı. Geçerli bir JSON yapıştırın.'}break}
     case 'brestok':if(pend){const tid=trAdd({kind:'state',data:snap(),why:'Yedek yüklenmeden önceki portföy'});if(!tid){closeM();toast('Depolama dolu: şu anki portföyün kopyası saklanamadı, yedek yüklenmedi. Önce Dışa aktar ile yedek alın.');break}
-      S=pend;pend=null;closeM();save(false);if(view.page==='home')render();else go('home');toast('Yedek geri yüklendi.','trundo',tid)}break;
+      S=pend;pend=null;closeM();save(false);if(view.page==='home')render();else go('home');okToast('Yedek geri yüklendi.','trundo',tid)}break;
   }
 }
-document.addEventListener('click',e=>{lastXY={x:e.clientX,y:e.clientY};const el=tEl(e);if(!el)return;if(el.closest('#m')&&!sheetOpen())return;const t=el.closest('[data-act]');if(t){act(t.dataset.act,t.dataset.id);return}if(el.id==='m'||el.classList.contains('scrim'))closeM()});
+document.addEventListener('click',e=>{lastXY={x:e.clientX,y:e.clientY};const el=tEl(e);if(!el)return;if(el.closest('#m')&&!sheetOpen())return;const t=el.closest('[data-act]');if(t){act(t.dataset.act,t.dataset.id);return}if(el.closest('#t')){$('#t').classList.remove('show');return}if(el.id==='m'||el.classList.contains('scrim'))closeM()});
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='c_v'){act('calc');return}
   if(e.target.tagName==='INPUT'&&e.target.closest('#m')){const b=$('#m .btns .btn:last-child');if(b){e.preventDefault();b.click()}}});
 // Yedek dosyasını oku → aynı onaylı geri yükleme akışı
@@ -1507,7 +1656,7 @@ document.addEventListener('touchmove',e=>{if(!sw)return;const t=e.touches[0],dx=
   if(!sw.on){if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>8){sw=null;return}if(dx<8)return;sw.on=true}
   sw.dx=Math.max(0,dx);const a=$('#app');a.style.transition='none';a.style.transform=`translateX(${sw.dx}px)`;a.style.opacity=String(1-Math.min(.45,sw.dx/innerWidth*.8))},{passive:true});
 const swEnd=()=>{if(!sw)return;const s=sw;sw=null;if(!s.on)return;const a=$('#app'),v=s.dx/Math.max(1,performance.now()-s.t);
-  if(s.dx>innerWidth*.33||v>.65){const fin=()=>{a.style.transform='';a.style.opacity='';a.style.transition='';const par=PARENT[view.page]||'home';scrollMem[view.page]=scrollY;view.page=par;enterMode=true;pageAnim='en-pop';render();scrollTo(0,scrollMem[par]||0)};
+  if(s.dx>innerWidth*.33||v>.65){const fin=()=>{a.style.transform='';a.style.opacity='';a.style.transition='';const par=parentOf(view.page)||'home';scrollMem[view.page]=scrollY;view.page=par;enterMode=true;pageAnim='en-pop';render();scrollTo(0,scrollMem[par]||0)};
     if(a.animate&&!RM())a.animate([{transform:`translateX(${s.dx}px)`,opacity:a.style.opacity||1},{transform:'translateX(100%)',opacity:0}],{duration:220,easing:'ease-out'}).onfinish=fin;else fin()}
   else{a.style.transition='transform .4s var(--spring),opacity .4s';a.style.transform='';a.style.opacity='';setTimeout(()=>{a.style.transition=''},420)}};
 document.addEventListener('touchend',swEnd,{passive:true});document.addEventListener('touchcancel',swEnd,{passive:true});
@@ -1521,7 +1670,7 @@ const dgEnd=cancel=>{if(!dg)return;const {s,dy,on,t}=dg;dg=null;if(!on)return;s.
   else{s.style.transform='';setTimeout(()=>s.classList.remove('snap'),380)}};
 M.addEventListener('touchend',()=>dgEnd(false),{passive:true});M.addEventListener('touchcancel',()=>dgEnd(true),{passive:true});
 // Uygulama arka plandan dönünce tarih değişmiş olabilir: ekranı tazele
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!sheetOpen())render()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(!sheetOpen())render();if(Date.now()-tufeAt>108e5)loadTufe()});
 fixGap();render();loadTufe();
 /* WebGL mercek hazırlığı (gölgelendirici derleme) açılıştan sonra boşta yapılır: ilk basışta takılma olmasın */
 setTimeout(()=>{if(!RM())lqGL()},400);
